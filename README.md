@@ -139,3 +139,21 @@ The ZIP deliberately does not include `data.json`. On the old/local app, sign in
 - Admin Product Stock includes a Barcode Number and separate Retail Rate field; both are stored with each product. Existing products use their selling rate as the initial retail-rate fallback until an admin enters a separate value.
 - Retail Billing accepts USB/Bluetooth keyboard-wedge barcode scanners (scan then Enter), adds the matched product, and uses its saved Retail Rate for the bill amount.
 - Existing Agency Settings gallery controls remain available for uploading the actual Morya logo and welcome/background photo. The default mark is the MA initials until a logo is uploaded.
+
+
+## Supabase faster product saving (v3.14.3)
+
+This version stores each product in its own row in `public.app_products` instead of
+rewriting the full product array inside `public.app_state` on every product save.
+
+Before deploying this version:
+1. Open Supabase Dashboard -> SQL Editor -> New query.
+2. Open `supabase-setup.sql` from this ZIP, copy all SQL, and run it once.
+3. Confirm the query completes successfully. It creates `app_products`, migrates
+   existing products from `app_state`, and preserves existing product records.
+4. Deploy the complete project folder to Render (not just `public/index.html`).
+5. Keep `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in Render Environment.
+   Never put the service-role key in browser-side JavaScript.
+
+The app still uses `app_state` for customers, invoices, deleted invoices and settings.
+Products are loaded from `app_products`. Do not delete either table.

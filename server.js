@@ -95,10 +95,10 @@ function normalizeData(d){
   d.settings.lowStockThreshold = Number(d.settings.lowStockThreshold ?? 5);
   return d;
 }
-async function supabaseRequest(method, query="", body=null){
+async function supabaseRequest(method, query="", body=null, table=SUPABASE_TABLE){
   const headers = { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type":"application/json" };
   if(method === "POST" || method === "PATCH") headers.Prefer = "resolution=merge-duplicates,return=minimal";
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}${query}`, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}${query}`, {method, headers, body: body ? JSON.stringify(body) : undefined});
   if(!response.ok){ const detail = await response.text(); throw new Error(`Supabase ${method} failed (${response.status}): ${detail.slice(0,500)}`); }
   if(response.status === 204 || method !== "GET") return null;
   return response.json();
@@ -124,11 +124,23 @@ async function readData(){
     // Coalesce simultaneous initial/expired reads into one Supabase request.
     if(!dataReadInFlight){
       dataReadInFlight = (async () => {
-        const rows = await supabaseRequest("GET", "?id=eq.1&select=data");
-        if(rows && rows.length) return normalizeData(rows[0].data);
-        const initial = emptyData();
-        await supabaseRequest("POST", "?on_conflict=id", [{id:1,data:initial}]);
-        return initial;
+        const [stateRows, productRows] = await Promise.all([
+          supabaseRequest("GET", "?id=eq.1&select=data"),
+          supabaseRequest("GET", "?select=data", null, "app_products")
+        ]);
+        let state;
+        if(stateRows && stateRows.length) {
+          state = normalizeData(stateRows[0].data);
+        } else {
+          state = emptyData();
+          const initialState = {...state};
+          delete initialState.products;
+          await supabaseRequest("POST", "?on_conflict=id", [{id:1,data:initialState}]);
+        }
+        // Products are stored as individual rows, so saving one product does not
+        // rewrite the entire billing database JSON document.
+        state.products = (productRows || []).map(row => row.data).filter(Boolean);
+        return state;
       })();
     }
     try {
@@ -146,8 +158,30 @@ async function readData(){
 async function writeData(d){
   d = normalizeData(d);
   if(USE_SUPABASE){
-    await supabaseRequest("POST", "?on_conflict=id", [{id:1,data:d}]);
-    // Only publish the new cache after Supabase confirms the write succeeded.
+    // Keep product records independent. Only changed/new products are upserted;
+    // removed products are deleted individually. This avoids repeatedly sending
+    // every product and image whenever a single product is saved.
+    const previousProducts = new Map((dataCache?.products || []).map(p => [String(p.id), p]));
+    const nextProducts = new Map((d.products || []).map(p => [String(p.id), p]));
+    const changedProducts = [];
+    for (const [productId, product] of nextProducts) {
+      const previous = previousProducts.get(productId);
+      if (!previous || JSON.stringify(previous) !== JSON.stringify(product)) {
+        changedProducts.push({id: productId, data: product});
+      }
+    }
+    if (changedProducts.length) {
+      await supabaseRequest("POST", "?on_conflict=id", changedProducts, "app_products");
+    }
+    for (const productId of previousProducts.keys()) {
+      if (!nextProducts.has(productId)) {
+        await supabaseRequest("DELETE", `?id=eq.${encodeURIComponent(productId)}`, null, "app_products");
+      }
+    }
+    const stateOnly = {...d};
+    delete stateOnly.products;
+    await supabaseRequest("POST", "?on_conflict=id", [{id:1,data:stateOnly}]);
+    // Publish cache only after every database operation succeeds.
     dataCache = cloneData(d);
     dataCacheAt = Date.now();
     return;
