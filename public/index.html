@@ -381,7 +381,7 @@ const $ = id => document.getElementById(id);
 function money(n){return Number(n||0).toFixed(2)}
 function fmtDate(v){if(!v)return "";const s=String(v).trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const [y,m,d]=s.split("-");return `${d}/${m}/${y}`}if(/^\d{2}\/\d{2}\/\d{4}$/.test(s))return s;if(/^\d{4}-\d{2}-\d{2}T/.test(s))return fmtDate(s.slice(0,10));return s}
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
-async function api(url,opt={}){const headers={"Content-Type":"application/json",...(opt.headers||{})};if(customerToken)headers.Authorization="Bearer "+customerToken;if(adminToken)headers["X-Admin-Token"]=adminToken;const r=await fetch(url,{...opt,headers});const j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");return j}
+async function api(url,opt={}){const headers={"Content-Type":"application/json",...(opt.headers||{})};if(customerToken)headers.Authorization="Bearer "+customerToken;if(adminToken)headers["X-Admin-Token"]=adminToken;const r=await fetch(url,{...opt,headers});const raw=await r.text();let j=null;try{j=raw?JSON.parse(raw):null}catch(_){throw new Error("Server returned invalid JSON (HTTP "+r.status+"). Check Render Logs.")}if(!r.ok)throw new Error(j?.error||("Request failed (HTTP "+r.status+")"));if(j===null)throw new Error("Server returned an empty response (HTTP "+r.status+"). Check Render Logs.");return j}
 
 async function startProductImageMigration(){
   const btn=$("startImageMigrationBtn"), status=$("imageMigrationStatus");
@@ -391,7 +391,7 @@ async function startProductImageMigration(){
   try{
     status.textContent="Checking products and starting photo migration...";
     while(true){
-      const result=await api("/api/admin/products/migrate-images?offset="+offset+"&limit=10",{method:"POST"});
+      const result=await api("/api/admin/products/migrate-images?offset="+offset+"&limit=5",{method:"POST"});
       total=result.total;
       migrated+=result.migrated;
       skipped+=result.skipped;

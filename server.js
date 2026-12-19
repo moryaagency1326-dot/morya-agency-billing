@@ -104,92 +104,47 @@ async function supabaseRequest(method, query="", body=null, table=SUPABASE_TABLE
   if(response.status === 204 || method !== "GET") return null;
   return response.json();
 }
-// Cache the Supabase JSONB state in this Node process. On first page load the
-// browser requests products/customers/invoices/settings together; without
-// single-flight caching that can trigger several identical large JSONB reads.
-const DATA_CACHE_TTL_MS = 30_000;
-let dataCache = null;
-let dataCacheAt = 0;
+// Keep compact product hashes between requests; avoid cloning Base64 catalogues on Render Free RAM.
 let dataReadInFlight = null;
-
-function cloneData(value){
-  return JSON.parse(JSON.stringify(value));
-}
-
+let productHashSnapshot = null;
+function productHash(product){ return crypto.createHash("sha256").update(JSON.stringify(product)).digest("hex"); }
+function makeProductHashMap(products){ return new Map((products || []).map(product => [String(product.id), productHash(product)])); }
 async function readData(){
   if(USE_SUPABASE){
-    const now = Date.now();
-    if(dataCache && (now - dataCacheAt) < DATA_CACHE_TTL_MS){
-      return cloneData(dataCache);
-    }
-    // Coalesce simultaneous initial/expired reads into one Supabase request.
     if(!dataReadInFlight){
-      dataReadInFlight = (async () => {
-        const [stateRows, productRows] = await Promise.all([
-          supabaseRequest("GET", "?id=eq.1&select=data"),
-          supabaseRequest("GET", "?select=data", null, "app_products")
+      dataReadInFlight=(async()=>{
+        const [stateRows,productRows]=await Promise.all([
+          supabaseRequest("GET","?id=eq.1&select=data"),
+          supabaseRequest("GET","?select=id,data&order=id.asc",null,"app_products")
         ]);
         let state;
-        if(stateRows && stateRows.length) {
-          state = normalizeData(stateRows[0].data);
-        } else {
-          state = emptyData();
-          const initialState = {...state};
-          delete initialState.products;
-          await supabaseRequest("POST", "?on_conflict=id", [{id:1,data:initialState}]);
-        }
-        // Products are stored as individual rows, so saving one product does not
-        // rewrite the entire billing database JSON document.
-        state.products = (productRows || []).map(row => row.data).filter(Boolean);
+        if(stateRows&&stateRows.length){state=normalizeData(stateRows[0].data);}
+        else{state=emptyData();const initialState={...state};delete initialState.products;await supabaseRequest("POST","?on_conflict=id",[{id:1,data:initialState}]);}
+        state.products=(productRows||[]).map(row=>row.data).filter(Boolean);
+        productHashSnapshot=makeProductHashMap(state.products);
         return state;
       })();
     }
-    try {
-      const fresh = await dataReadInFlight;
-      dataCache = cloneData(fresh);
-      dataCacheAt = Date.now();
-      return cloneData(dataCache);
-    } finally {
-      dataReadInFlight = null;
-    }
+    const pending=dataReadInFlight;
+    try{return await pending;}finally{if(dataReadInFlight===pending)dataReadInFlight=null;}
   }
-  try { return normalizeData(JSON.parse(fs.readFileSync(DATA_FILE, "utf8"))); }
-  catch { return emptyData(); }
+  try{return normalizeData(JSON.parse(fs.readFileSync(DATA_FILE,"utf8")));}catch{return emptyData();}
 }
 async function writeData(d){
-  d = normalizeData(d);
+  d=normalizeData(d);
   if(USE_SUPABASE){
-    // Keep product records independent. Only changed/new products are upserted;
-    // removed products are deleted individually. This avoids repeatedly sending
-    // every product and image whenever a single product is saved.
-    const previousProducts = new Map((dataCache?.products || []).map(p => [String(p.id), p]));
-    const nextProducts = new Map((d.products || []).map(p => [String(p.id), p]));
-    const changedProducts = [];
-    for (const [productId, product] of nextProducts) {
-      const previous = previousProducts.get(productId);
-      if (!previous || JSON.stringify(previous) !== JSON.stringify(product)) {
-        changedProducts.push({id: productId, data: product});
-      }
-    }
-    if (changedProducts.length) {
-      await supabaseRequest("POST", "?on_conflict=id", changedProducts, "app_products");
-    }
-    for (const productId of previousProducts.keys()) {
-      if (!nextProducts.has(productId)) {
-        await supabaseRequest("DELETE", `?id=eq.${encodeURIComponent(productId)}`, null, "app_products");
-      }
-    }
-    const stateOnly = {...d};
-    delete stateOnly.products;
-    await supabaseRequest("POST", "?on_conflict=id", [{id:1,data:stateOnly}]);
-    // Publish cache only after every database operation succeeds.
-    dataCache = cloneData(d);
-    dataCacheAt = Date.now();
+    const previousProducts=productHashSnapshot||new Map();
+    const nextProducts=new Map((d.products||[]).map(p=>[String(p.id),p]));
+    const changedProducts=[];
+    for(const [productId,product] of nextProducts){if(previousProducts.get(productId)!==productHash(product))changedProducts.push({id:productId,data:product});}
+    if(changedProducts.length)await supabaseRequest("POST","?on_conflict=id",changedProducts,"app_products");
+    for(const productId of previousProducts.keys()){if(!nextProducts.has(productId))await supabaseRequest("DELETE","?id=eq."+encodeURIComponent(productId),null,"app_products");}
+    const stateOnly={...d};delete stateOnly.products;
+    await supabaseRequest("POST","?on_conflict=id",[{id:1,data:stateOnly}]);
+    productHashSnapshot=makeProductHashMap(d.products);
     return;
   }
-  const tempFile = DATA_FILE + ".tmp";
-  fs.writeFileSync(tempFile, JSON.stringify(d, null, 2), "utf8");
-  fs.renameSync(tempFile, DATA_FILE);
+  const tempFile=DATA_FILE+".tmp";fs.writeFileSync(tempFile,JSON.stringify(d,null,2),"utf8");fs.renameSync(tempFile,DATA_FILE);
 }
 
 function id(prefix){
@@ -298,55 +253,35 @@ app.delete("/api/products/:id",async (req,res)=>{
   await writeData(d); res.json({ok:true});
 });
 
-// Admin-only, resumable migration of existing Base64 product images to Supabase Storage.
-// Run in small batches so a large catalogue does not exceed the web request timeout.
-app.post("/api/admin/products/migrate-images",async (req,res)=>{
+// Admin-only migration: read and update only a small page of app_products at a time.
+app.post("/api/admin/products/migrate-images",async(req,res)=>{
   try{
-    if(!USE_SUPABASE) return res.status(400).json({error:"Supabase is not configured on this server."});
-    if(!SUPABASE_STORAGE_BUCKET) return res.status(400).json({error:"SUPABASE_STORAGE_BUCKET is empty."});
-    const d=await readData();
-    const total=d.products.length;
-    const offset=Math.max(0,Math.min(total,Number.parseInt(req.query.offset||"0",10)||0));
-    const limit=Math.max(1,Math.min(10,Number.parseInt(req.query.limit||"10",10)||10));
-    const batch=d.products.slice(offset,offset+limit);
-    let migrated=0, skipped=0;
-    for(const product of batch){
-      const image=String(product.image||"").trim();
-      if(!image.startsWith("data:")) { skipped++; continue; }
-      const match=image.match(/^data:([^;,]+)?;base64,([\\s\\S]+)$/i);
-      if(!match) throw new Error("Unsupported image data format for product: "+String(product.name||product.id));
+    if(!USE_SUPABASE)return res.status(400).json({error:"Supabase is not configured on this server."});
+    if(!SUPABASE_STORAGE_BUCKET)return res.status(400).json({error:"SUPABASE_STORAGE_BUCKET is empty."});
+    const offset=Math.max(0,Number.parseInt(req.query.offset||"0",10)||0);
+    const limit=Math.max(1,Math.min(5,Number.parseInt(req.query.limit||"5",10)||5));
+    const rows=await supabaseRequest("GET","?select=id,data&order=id.asc&limit="+limit+"&offset="+offset,null,"app_products");
+    let migrated=0,skipped=0;const changedRows=[];
+    for(const row of(rows||[])){
+      const product=row.data||{};const image=String(product.image||"").trim();
+      if(!image.startsWith("data:")){skipped++;continue;}
+      const match=image.match(/^data:([^;,]+)?;base64,([\s\S]+)$/i);
+      if(!match)throw new Error("Unsupported image data format for product: "+String(product.name||row.id));
       const mime=match[1]||"application/octet-stream";
-      const ext=({ "image/jpeg":"jpg", "image/jpg":"jpg", "image/png":"png", "image/webp":"webp", "image/gif":"gif" })[mime.toLowerCase()] || "bin";
-      const safeId=String(product.id||"product").replace(/[^a-zA-Z0-9_-]/g,"_");
-      const objectPath=safeId+"."+ext;
+      const ext=({"image/jpeg":"jpg","image/jpg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"})[mime.toLowerCase()]||"bin";
+      const safeId=String(row.id||"product").replace(/[^a-zA-Z0-9_-]/g,"_");const objectPath=safeId+"."+ext;
       const bytes=Buffer.from(match[2],"base64");
-      const uploadUrl=`${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${encodeURIComponent(objectPath)}`;
-      const upload=await fetch(uploadUrl,{
-        method:"POST",
-        headers:{
-          apikey:SUPABASE_SERVICE_ROLE_KEY,
-          Authorization:`Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-          "Content-Type":mime,
-          "Cache-Control":"max-age=31536000",
-          "x-upsert":"true"
-        },
-        body:bytes
-      });
-      if(!upload.ok){
-        const detail=await upload.text();
-        throw new Error(`Storage upload failed for ${product.name||product.id} (${upload.status}): ${detail.slice(0,300)}`);
-      }
-      product.image=`${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${encodeURIComponent(objectPath)}`;
-      migrated++;
+      const uploadUrl=SUPABASE_URL+"/storage/v1/object/"+encodeURIComponent(SUPABASE_STORAGE_BUCKET)+"/"+encodeURIComponent(objectPath);
+      const upload=await fetch(uploadUrl,{method:"POST",headers:{apikey:SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+SUPABASE_SERVICE_ROLE_KEY,"Content-Type":mime,"Cache-Control":"max-age=31536000","x-upsert":"true"},body:bytes});
+      if(!upload.ok){const detail=await upload.text();throw new Error("Storage upload failed for "+(product.name||row.id)+" ("+upload.status+"): "+detail.slice(0,300));}
+      product.image=SUPABASE_URL+"/storage/v1/object/public/"+encodeURIComponent(SUPABASE_STORAGE_BUCKET)+"/"+encodeURIComponent(objectPath);
+      changedRows.push({id:row.id,data:product});migrated++;
     }
-    if(migrated) await writeData(d);
-    const nextOffset=offset+batch.length;
-    res.json({ok:true,total,offset,processed:batch.length,migrated,skipped,nextOffset,done:nextOffset>=total});
-  }catch(e){
-    res.status(500).json({error:e.message});
-  }
+    if(changedRows.length)await supabaseRequest("POST","?on_conflict=id",changedRows,"app_products");
+    productHashSnapshot=null;const processed=(rows||[]).length;const nextOffset=offset+processed;
+    res.json({ok:true,offset,processed,migrated,skipped,nextOffset,done:processed<limit});
+  }catch(e){res.status(500).json({error:e.message});}
 });
-
 
 function passwordHash(password, salt){ return crypto.scryptSync(String(password), salt, 64).toString("hex"); }
 function safeCustomer(c){ return {id:c.id,name:c.name,address:c.address,mobile:c.mobile,gstin:c.gstin||""}; }
