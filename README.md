@@ -141,19 +141,17 @@ The ZIP deliberately does not include `data.json`. On the old/local app, sign in
 - Existing Agency Settings gallery controls remain available for uploading the actual Morya logo and welcome/background photo. The default mark is the MA initials until a logo is uploaded.
 
 
-## Supabase faster product saving (v3.14.3)
+## Supabase product photo migration (v3.14.3)
 
-This version stores each product in its own row in `public.app_products` instead of
-rewriting the full product array inside `public.app_state` on every product save.
+This version keeps the split `app_state` + `app_products` database layout. Do not deploy an older build that reads products only from `app_state`.
 
-Before deploying this version:
-1. Open Supabase Dashboard -> SQL Editor -> New query.
-2. Open `supabase-setup.sql` from this ZIP, copy all SQL, and run it once.
-3. Confirm the query completes successfully. It creates `app_products`, migrates
-   existing products from `app_state`, and preserves existing product records.
-4. Deploy the complete project folder to Render (not just `public/index.html`).
-5. Keep `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in Render Environment.
-   Never put the service-role key in browser-side JavaScript.
+1. Take and keep a fresh export of `app_products` and `app_state` before migration.
+2. In Supabase > Storage, create a bucket named `product-images` and enable **Public bucket**.
+3. Deploy this version to Render. Keep `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in Render Environment only; never put the service-role key in browser code or commit it.
+4. Add `SUPABASE_STORAGE_BUCKET=product-images` to Render Environment and redeploy.
+5. Open the live site, log in as Admin, and use **Start / Resume Photo Migration** in the Admin workspace.
+6. Leave the page open until the status says migration finished. The migration runs in batches of 10 and can be run again safely if interrupted.
+7. Verify product photos in Admin Product Stock and Customer Billing, and check that the public image URLs open.
+8. Keep the CSV exports. Do not delete any Storage objects or database rows as part of this migration.
 
-The app still uses `app_state` for customers, invoices, deleted invoices and settings.
-Products are loaded from `app_products`. Do not delete either table.
+The migration endpoint uploads each Base64 image to Storage first and only then saves the resulting public URL into that product row. Existing HTTP(S) URLs and products without images are skipped. Uploaded objects use upsert so re-running after an interruption is safe.

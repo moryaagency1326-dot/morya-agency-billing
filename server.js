@@ -53,6 +53,7 @@ const SUPABASE_SERVICE_ROLE_KEY = String(process.env.SUPABASE_SERVICE_ROLE_KEY |
 const USE_SUPABASE = !!(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
 if ((SUPABASE_URL && !SUPABASE_SERVICE_ROLE_KEY) || (!SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY)) { throw new Error("Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or leave both unset for local JSON mode."); }
 const SUPABASE_TABLE = "app_state";
+const SUPABASE_STORAGE_BUCKET = String(process.env.SUPABASE_STORAGE_BUCKET || "product-images").trim();
 
 // Serialize mutating API requests. Each handler reads the current JSONB state,
 // changes it, and writes the complete state back. Without a request-level queue,
@@ -295,6 +296,55 @@ app.delete("/api/products/:id",async (req,res)=>{
   const d=await readData();
   d.products=d.products.filter(p=>p.id!==req.params.id);
   await writeData(d); res.json({ok:true});
+});
+
+// Admin-only, resumable migration of existing Base64 product images to Supabase Storage.
+// Run in small batches so a large catalogue does not exceed the web request timeout.
+app.post("/api/admin/products/migrate-images",async (req,res)=>{
+  try{
+    if(!USE_SUPABASE) return res.status(400).json({error:"Supabase is not configured on this server."});
+    if(!SUPABASE_STORAGE_BUCKET) return res.status(400).json({error:"SUPABASE_STORAGE_BUCKET is empty."});
+    const d=await readData();
+    const total=d.products.length;
+    const offset=Math.max(0,Math.min(total,Number.parseInt(req.query.offset||"0",10)||0));
+    const limit=Math.max(1,Math.min(10,Number.parseInt(req.query.limit||"10",10)||10));
+    const batch=d.products.slice(offset,offset+limit);
+    let migrated=0, skipped=0;
+    for(const product of batch){
+      const image=String(product.image||"").trim();
+      if(!image.startsWith("data:")) { skipped++; continue; }
+      const match=image.match(/^data:([^;,]+)?;base64,([\\s\\S]+)$/i);
+      if(!match) throw new Error("Unsupported image data format for product: "+String(product.name||product.id));
+      const mime=match[1]||"application/octet-stream";
+      const ext=({ "image/jpeg":"jpg", "image/jpg":"jpg", "image/png":"png", "image/webp":"webp", "image/gif":"gif" })[mime.toLowerCase()] || "bin";
+      const safeId=String(product.id||"product").replace(/[^a-zA-Z0-9_-]/g,"_");
+      const objectPath=safeId+"."+ext;
+      const bytes=Buffer.from(match[2],"base64");
+      const uploadUrl=`${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${encodeURIComponent(objectPath)}`;
+      const upload=await fetch(uploadUrl,{
+        method:"POST",
+        headers:{
+          apikey:SUPABASE_SERVICE_ROLE_KEY,
+          Authorization:`Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+          "Content-Type":mime,
+          "Cache-Control":"max-age=31536000",
+          "x-upsert":"true"
+        },
+        body:bytes
+      });
+      if(!upload.ok){
+        const detail=await upload.text();
+        throw new Error(`Storage upload failed for ${product.name||product.id} (${upload.status}): ${detail.slice(0,300)}`);
+      }
+      product.image=`${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${encodeURIComponent(objectPath)}`;
+      migrated++;
+    }
+    if(migrated) await writeData(d);
+    const nextOffset=offset+batch.length;
+    res.json({ok:true,total,offset,processed:batch.length,migrated,skipped,nextOffset,done:nextOffset>=total});
+  }catch(e){
+    res.status(500).json({error:e.message});
+  }
 });
 
 
