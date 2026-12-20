@@ -234,7 +234,7 @@ input,select,textarea{min-width:0}
     </div>
     <div class="card no-print" id="productImageMigrationCard">
       <h3>Product Photo Storage Migration</h3>
-      <p class="muted">Move existing Base64 product photos to the Supabase <b>product-images</b> bucket in small batches. Existing photos are kept in the database until each upload succeeds.</p>
+      <p class="muted">Move existing Base64 product photos to Cloudinary in small batches. Existing photos stay in the database until each upload succeeds.</p>
       <div class="actions">
         <button class="btn orange" id="startImageMigrationBtn" onclick="startProductImageMigration()">Start / Resume Photo Migration</button>
       </div>
@@ -391,18 +391,18 @@ async function startProductImageMigration(){
   try{
     status.textContent="Checking products and starting photo migration...";
     while(true){
-      const result=await api("/api/admin/products/migrate-images?offset="+offset+"&limit=5",{method:"POST"});
+      const result=await api("/api/admin/products/migrate-images?offset="+offset+"&limit=3",{method:"POST"});
       total=result.total;
       migrated+=result.migrated;
       skipped+=result.skipped;
       offset=result.nextOffset;
-      status.textContent=`Processed ${offset} of ${total} products. Photos uploaded this run: ${migrated}. Already-URL or empty photos: ${skipped}.`;
+      status.textContent=`Processed ${offset} products. Photos uploaded this run: ${migrated}. Already-URL or empty photos: ${skipped}.`;
       if(result.done) break;
     }
-    status.textContent=`Migration finished. Products checked: ${total}. Photos uploaded: ${migrated}. Already-URL or empty photos: ${skipped}. Please reload the website and check product photos.`;
+    status.textContent=`Migration finished. Products checked: ${offset}. Photos uploaded: ${migrated}. Already-URL or empty photos: ${skipped}. Please reload the website and check product photos.`;
     alert("Product photo migration finished. Please check the product photos before making any other changes.");
   }catch(e){
-    status.textContent="Migration paused at product "+offset+". Error: "+e.message+". You can click Start / Resume again; already uploaded photos are safely overwritten.";
+    status.textContent="Migration paused at product "+offset+". Error: "+e.message+". You can click Start / Resume again; successful uploads are saved as URLs; click Start / Resume again to continue.";
   }finally{
     btn.disabled=false;
   }
@@ -580,7 +580,17 @@ function editProduct(id){
 }
 
 function updateAgencyHeader(){if(!$("agencyHeaderName"))return;const savedName=String(settings.agencyName||"");const name=(!savedName||/^SHREE AGENCY$/i.test(savedName))?"Morya Agency":savedName,address=settings.agencyAddress||"Shingnapur, Tal. Man, Dist. Satara, Maharashtra",mobile=settings.agencyMobile||"9423362646";$("agencyHeaderName").textContent=name;$("agencyHeaderName").style.color=settings.agencyNameColor||"#000000";document.title=name+" Billing";$("agencyHeaderDetails").textContent=[address,mobile?"Mobile: "+mobile:"",settings.agencyEmail?"Email: "+settings.agencyEmail:"",settings.agencyGSTIN?"GSTIN: "+settings.agencyGSTIN:""].filter(Boolean).join(" · ");if($("footerAgencyName"))$("footerAgencyName").textContent=name;if($("footerOwnerContact"))$("footerOwnerContact").textContent=mobile;if($("footerOwnerEmail"))$("footerOwnerEmail").textContent=settings.agencyEmail?settings.agencyEmail:"";if($("footerOwnerAddress"))$("footerOwnerAddress").textContent=address;if($("customerBillAgencyName")){$("customerBillAgencyName").textContent=name;$("customerBillAgencyName").style.color=settings.agencyNameColor||"#000000";}if($("customerBillAgencyAddress"))$("customerBillAgencyAddress").textContent=address;if($("customerBillAgencyMobile"))$("customerBillAgencyMobile").textContent=mobile?"Mobile: "+mobile:"";if($("welcomeAgencyTitle"))$("welcomeAgencyTitle").textContent="Welcome to "+name}
-function loadProductPhoto(input){const file=input.files&&input.files[0];if(!file)return;if(file.size>5*1024*1024){alert("Choose an image smaller than 5 MB.");input.value="";return;}const reader=new FileReader();reader.onload=()=>{$("pImage").value=String(reader.result||"")};reader.readAsDataURL(file)}
+async function loadProductPhoto(input){
+  const file=input.files&&input.files[0];if(!file)return;
+  if(file.size>5*1024*1024){alert("Choose an image smaller than 5 MB.");input.value="";return;}
+  if(!adminToken){alert("Please log in as Admin first.");input.value="";return;}
+  const reader=new FileReader();
+  reader.onload=async()=>{
+    try{$("pImage").value="";const result=await api("/api/admin/images/upload",{method:"POST",body:JSON.stringify({image:String(reader.result||"")})});$("pImage").value=result.url;alert("Photo uploaded successfully. Save the product to keep this URL.");}
+    catch(e){alert("Photo upload failed: "+e.message);input.value="";}
+  };
+  reader.onerror=()=>alert("Could not read the selected photo.");reader.readAsDataURL(file);
+}
 function addBlackColorOptions(){document.querySelectorAll('#agencySettings input[type="color"]').forEach(input=>{if(input.dataset.blackOptionAdded)return;input.dataset.blackOptionAdded='1';const b=document.createElement('button');b.type='button';b.className='color-black-btn';b.textContent='Set Black';b.addEventListener('click',()=>{input.value='#000000';input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))});input.insertAdjacentElement('afterend',b)})}
 function readSettingImage(input,target){const f=input.files&&input.files[0];if(!f)return;if(f.size>5*1024*1024){alert("Choose an image smaller than 5 MB.");input.value="";return}const r=new FileReader();r.onload=()=>$(target).value=String(r.result||"");r.readAsDataURL(f)}
 async function downloadDataBackup(){

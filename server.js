@@ -4,6 +4,7 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const cloudinary = require("cloudinary").v2;
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -22,6 +23,8 @@ const customerSessions = new Map();
 const adminSessions = new Set();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "8057";
 const RETAIL_PASSWORD = process.env.RETAIL_PASSWORD || "2626";
+const CLOUDINARY_READY = !!(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET);
+if(CLOUDINARY_READY){cloudinary.config({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET,secure:true});}
 
 app.use(express.json({limit:"10mb"}));
 app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");next();});
@@ -253,33 +256,41 @@ app.delete("/api/products/:id",async (req,res)=>{
   await writeData(d); res.json({ok:true});
 });
 
-// Admin-only migration: read and update only a small page of app_products at a time.
+// Admin-only direct product-photo upload. The browser sends one selected image;
+// only the returned Cloudinary URL is stored in the product record.
+app.post("/api/admin/images/upload",async(req,res)=>{
+  try{
+    if(!CLOUDINARY_READY)return res.status(503).json({error:"Cloudinary is not configured. Check Render Environment Variables."});
+    const image=String(req.body.image||"");
+    if(!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(image))return res.status(400).json({error:"Please select a valid JPG, PNG, WEBP or GIF image."});
+    if(image.length>7*1024*1024)return res.status(413).json({error:"Image is too large. Choose an image smaller than 5 MB."});
+    const result=await cloudinary.uploader.upload(image,{folder:"morya-agency/products",resource_type:"image"});
+    res.json({ok:true,url:result.secure_url});
+  }catch(e){res.status(500).json({error:"Cloudinary upload failed: "+e.message});}
+});
+
+// Migrate existing Base64 photos in small batches. A DB row is updated only
+// after Cloudinary confirms its upload, so a failed item remains recoverable.
 app.post("/api/admin/products/migrate-images",async(req,res)=>{
   try{
     if(!USE_SUPABASE)return res.status(400).json({error:"Supabase is not configured on this server."});
-    if(!SUPABASE_STORAGE_BUCKET)return res.status(400).json({error:"SUPABASE_STORAGE_BUCKET is empty."});
+    if(!CLOUDINARY_READY)return res.status(503).json({error:"Cloudinary is not configured. Check Render Environment Variables."});
     const offset=Math.max(0,Number.parseInt(req.query.offset||"0",10)||0);
-    const limit=Math.max(1,Math.min(5,Number.parseInt(req.query.limit||"5",10)||5));
+    const limit=Math.max(1,Math.min(3,Number.parseInt(req.query.limit||"3",10)||3));
     const rows=await supabaseRequest("GET","?select=id,data&order=id.asc&limit="+limit+"&offset="+offset,null,"app_products");
-    let migrated=0,skipped=0;const changedRows=[];
+    let migrated=0,skipped=0;
     for(const row of(rows||[])){
       const product=row.data||{};const image=String(product.image||"").trim();
       if(!image.startsWith("data:")){skipped++;continue;}
-      const match=image.match(/^data:([^;,]+)?;base64,([\s\S]+)$/i);
-      if(!match)throw new Error("Unsupported image data format for product: "+String(product.name||row.id));
-      const mime=match[1]||"application/octet-stream";
-      const ext=({"image/jpeg":"jpg","image/jpg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"})[mime.toLowerCase()]||"bin";
-      const safeId=String(row.id||"product").replace(/[^a-zA-Z0-9_-]/g,"_");const objectPath=safeId+"."+ext;
-      const bytes=Buffer.from(match[2],"base64");
-      const uploadUrl=SUPABASE_URL+"/storage/v1/object/"+encodeURIComponent(SUPABASE_STORAGE_BUCKET)+"/"+encodeURIComponent(objectPath);
-      const upload=await fetch(uploadUrl,{method:"POST",headers:{apikey:SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+SUPABASE_SERVICE_ROLE_KEY,"Content-Type":mime,"Cache-Control":"max-age=31536000","x-upsert":"true"},body:bytes});
-      if(!upload.ok){const detail=await upload.text();throw new Error("Storage upload failed for "+(product.name||row.id)+" ("+upload.status+"): "+detail.slice(0,300));}
-      product.image=SUPABASE_URL+"/storage/v1/object/public/"+encodeURIComponent(SUPABASE_STORAGE_BUCKET)+"/"+encodeURIComponent(objectPath);
-      changedRows.push({id:row.id,data:product});migrated++;
+      if(!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(image))throw new Error("Unsupported image format for product: "+String(product.name||row.id));
+      const safeId=String(row.id||"product").replace(/[^a-zA-Z0-9_-]/g,"_");
+      const uploaded=await cloudinary.uploader.upload(image,{folder:"morya-agency/products",public_id:safeId,overwrite:true,resource_type:"image"});
+      product.image=uploaded.secure_url;
+      await supabaseRequest("POST","?on_conflict=id",[{id:row.id,data:product}],"app_products");
+      migrated++;
     }
-    if(changedRows.length)await supabaseRequest("POST","?on_conflict=id",changedRows,"app_products");
-    productHashSnapshot=null;const processed=(rows||[]).length;const nextOffset=offset+processed;
-    res.json({ok:true,offset,processed,migrated,skipped,nextOffset,done:processed<limit});
+    productHashSnapshot=null;const processed=(rows||[]).length;
+    res.json({ok:true,offset,processed,migrated,skipped,nextOffset:offset+processed,done:processed<limit});
   }catch(e){res.status(500).json({error:e.message});}
 });
 
