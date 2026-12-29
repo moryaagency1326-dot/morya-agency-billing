@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="440" viewBox="0 0 1400 440">
+<rect width="1400" height="440" rx="24" fill="#fff"/>
+<g transform="translate(28 40) scale(.58)">
+ <path d="M38 300 L92 72 Q98 48 122 48 H255 Q278 48 291 68 L360 178 L470 58 Q482 46 502 46 H630 L574 300 H455 L484 166 L370 278 H294 L226 162 L194 300 Z" fill="#082f68"/>
+ <path d="M42 252 C178 340 500 230 646 70 C720 -10 598 -28 468 52 C606 -8 681 30 604 106 C475 234 174 354 42 252Z" fill="#ff7900"/>
+ <g transform="translate(510 112)" fill="none" stroke="#082f68" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M0 0 L28 0 L55 116 Q60 132 78 132 H194"/><path d="M49 40 H224 L205 112 Q202 124 188 124 H68"/><path d="M87 42 L95 112 M132 42 L132 112 M177 42 L168 112 M54 75 H214"/><circle cx="87" cy="157" r="14" fill="#082f68"/><circle cx="184" cy="157" r="14" fill="#082f68"/>
+ </g>
+</g>
+<text x="460" y="185" font-family="Arial,Helvetica,sans-serif" font-size="112" font-weight="900" font-style="italic" fill="#082f68">Morya</text>
+<text x="460" y="285" font-family="Arial,Helvetica,sans-serif" font-size="100" font-weight="900" font-style="italic" fill="#ff7900">Agency</text>
+<path d="M460 308 H1325" stroke="#082f68" stroke-width="7" stroke-linecap="round"/>
+<text x="470" y="365" font-family="Arial,Helvetica,sans-serif" font-size="38" font-weight="700" fill="#082f68">Shikhar Shingnapur</text>
+<text x="470" y="414" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="700" fill="#082f68">Mobile: 9423362646</text>
+</svg>
