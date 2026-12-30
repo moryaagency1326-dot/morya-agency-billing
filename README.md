@@ -173,3 +173,13 @@ The migration endpoint uploads each Base64 image to Storage first and only then 
 
 ### Data safety
 - This ZIP does not include `data.json` or Supabase data. Keep the existing database and take a backup before deployment.
+
+
+## Customer self-registration and approval (v3.14.6)
+- Customers can register using name, address, mobile number and password.
+- Newly registered accounts remain pending; login is denied until admin approval.
+- Admin > Customer Management: select Shop Customer or Retail Customer, then Approve / Save Type. Reject is also available.
+- Shop customers see the product `rate`; Retail customers see `retailRate` (falling back to `rate`) through the authenticated customer product endpoint.
+- Approved customers can add products to an order, submit it, and view order status.
+- Admin > Customer Management > View Customer Orders lets admin update status to Pending, Confirmed, Packed, Dispatched, Delivered or Cancelled.
+- Orders are saved separately from invoices. This release does not deduct inventory when an order is submitted; stock should be adjusted when the order is accepted/fulfilled.
