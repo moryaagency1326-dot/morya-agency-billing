@@ -94,7 +94,7 @@ function emptyData(){
 }
 function normalizeData(d){
   d = d && typeof d === "object" ? d : emptyData();
-  d.products ||= []; d.customers ||= []; d.invoices ||= []; d.deletedInvoices ||= []; d.orders ||= [];
+  d.products ||= []; d.customers ||= []; d.invoices ||= []; d.deletedInvoices ||= [];
   d.settings ||= {lowStockThreshold:5};
   d.settings.lowStockThreshold = Number(d.settings.lowStockThreshold ?? 5);
   return d;
@@ -232,7 +232,7 @@ function applyStock(data, items, direction){
 }
 
 // Customer-facing product API deliberately omits purchaseRate.
-app.get("/api/products",async (req,res)=>{try{res.json((await readData()).products.map(({purchaseRate,retailRate,...p})=>p));}catch(e){res.status(500).json({error:e.message});}});
+app.get("/api/products",async (req,res)=>{try{res.json((await readData()).products.map(({purchaseRate,...p})=>p));}catch(e){res.status(500).json({error:e.message});}});
 // Admin-only UI endpoint includes purchaseRate. This local app has no authentication; do not expose it to the public internet.
 app.get("/api/admin/products",async (req,res)=>{try{res.json((await readData()).products);}catch(e){res.status(500).json({error:e.message});}});
 app.post("/api/products",async (req,res)=>{
@@ -296,51 +296,36 @@ app.post("/api/admin/products/migrate-images",async(req,res)=>{
 });
 
 function passwordHash(password, salt){ return crypto.scryptSync(String(password), salt, 64).toString("hex"); }
-function safeCustomer(c){ return {id:c.id,name:c.name,address:c.address,mobile:c.mobile,gstin:c.gstin||"",customerType:c.customerType||"",approvalStatus:c.approvalStatus|| (c.passwordHash?"approved":"unregistered")}; }
+function safeCustomer(c){ return {id:c.id,name:c.name,address:c.address,mobile:c.mobile,gstin:c.gstin||""}; }
 app.post("/api/auth/register",async (req,res)=>{
   try{
     const d=await readData(), c=validateCustomer({customerName:req.body.name,address:req.body.address,mobile:req.body.mobile,gstin:req.body.gstin}), password=String(req.body.password||"");
     if(password.length<6) throw new Error("Password must be at least 6 characters.");
     let user=d.customers.find(x=>x.mobile===c.mobile);
     if(user && user.passwordHash) throw new Error("This mobile number is already registered. Please log in.");
-    if(user && String(user.name||"").trim().toLowerCase()!==c.name.toLowerCase()) throw new Error("This mobile number belongs to an existing customer record. Contact Morya Agency for verification.");
+    if(user && String(user.name||"").trim().toLowerCase()!==c.name.toLowerCase()) throw new Error("This mobile number belongs to an existing customer record. Enter the same customer name or ask admin to verify it.");
     const salt=crypto.randomBytes(16).toString("hex");
-    if(user) Object.assign(user,c,{passwordSalt:salt,passwordHash:passwordHash(password,salt),approvalStatus:"pending",customerType:""});
-    else { user={id:id("C"),...c,passwordSalt:salt,passwordHash:passwordHash(password,salt),approvalStatus:"pending",customerType:""}; d.customers.push(user); }
+    if(user) Object.assign(user,c,{passwordSalt:salt,passwordHash:passwordHash(password,salt)});
+    else { user={id:id("C"),...c,passwordSalt:salt,passwordHash:passwordHash(password,salt)}; d.customers.push(user); }
     await writeData(d);
-    res.status(202).json({pending:true,message:"Registration submitted. Login will be enabled after Morya Agency admin approval."});
+    const token=crypto.randomBytes(32).toString("hex"); customerSessions.set(token,user.id);
+    res.json({token,customer:safeCustomer(user)});
   }catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/auth/login",async (req,res)=>{
   const d=await readData(), mobile=String(req.body.mobile||"").trim(), password=String(req.body.password||"");
   const user=d.customers.find(x=>x.mobile===mobile && x.passwordHash && x.passwordSalt);
-  if(!user || passwordHash(password,user.passwordSalt)!==user.passwordHash) return res.status(401).json({error:"Invalid mobile number or password."});
-  if(user.approvalStatus!=="approved" || !["shop","retail"].includes(user.customerType)) return res.status(403).json({error:"Your registration is waiting for Morya Agency admin approval. Please try again later."});
+  if(!user || passwordHash(password,user.passwordSalt)!==user.passwordHash) return res.status(401).json({error:"Invalid mobile number or password. If this is an older customer record, register with this mobile first after admin updates it."});
   const token=crypto.randomBytes(32).toString("hex"); customerSessions.set(token,user.id);
   res.json({token,customer:safeCustomer(user)});
 });
 app.get("/api/auth/me",async (req,res)=>{
   const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
   const userId=customerSessions.get(token), d=await readData(), user=d.customers.find(x=>x.id===userId);
-  if(!user || user.approvalStatus!=="approved") return res.status(401).json({error:"Please log in with an approved account."});
+  if(!user) return res.status(401).json({error:"Please log in."});
   res.json({customer:safeCustomer(user)});
 });
 app.post("/api/auth/logout",async (req,res)=>{const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");customerSessions.delete(token);res.json({ok:true});});
-app.get("/api/customer/products",async (req,res)=>{
-  const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");const uid=customerSessions.get(token);const d=await readData();const user=d.customers.find(c=>c.id===uid);
-  if(!user || user.approvalStatus!=="approved")return res.status(401).json({error:"Approved customer login required."});
-  res.json(d.products.map(p=>({id:p.id,name:p.name,hsn:p.hsn,mrp:p.mrp,rate:user.customerType==="retail"?Number(p.retailRate??p.rate??0):Number(p.rate||0),image:p.image,stock:p.stock,category:p.category,company:p.company,manufacturingDate:p.manufacturingDate,expiryDate:p.expiryDate})).filter(p=>Number(p.stock||0)>0));
-});
-app.get("/api/customer/orders",async (req,res)=>{const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");const uid=customerSessions.get(token);const d=await readData();if(!uid)return res.status(401).json({error:"Please log in."});res.json((d.orders||[]).filter(o=>o.customerId===uid));});
-app.post("/api/customer/orders",async (req,res)=>{
-  const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");const uid=customerSessions.get(token);const d=await readData();const user=d.customers.find(c=>c.id===uid);
-  if(!user || user.approvalStatus!=="approved")return res.status(401).json({error:"Approved customer login required."});
-  if(!Array.isArray(req.body.items)||!req.body.items.length)return res.status(400).json({error:"Add at least one product."});
-  const items=req.body.items.map(x=>{const p=d.products.find(q=>q.id===x.productId);if(!p)throw new Error("Product not found.");const qty=Math.max(0.001,Math.round(num(x.qty)*1000)/1000);if(qty>num(p.stock))throw new Error("Insufficient stock for "+p.name);const rate=user.customerType==="retail"?num(p.retailRate??p.rate):num(p.rate);return {productId:p.id,name:p.name,qty,rate,mrp:num(p.mrp),amount:round(qty*rate)};});
-  const order={id:id("O"),orderNo:"ORD-"+Date.now(),customerId:user.id,customerName:user.name,customerMobile:user.mobile,customerType:user.customerType,items,total:round(items.reduce((a,x)=>a+x.amount,0)),status:"Pending",createdAt:new Date().toISOString()};d.orders.push(order);await writeData(d);res.status(201).json(order);
-});
-app.get("/api/admin/orders",async (req,res)=>{res.json((await readData()).orders||[]);});
-app.put("/api/admin/orders/:id/status",async (req,res)=>{const d=await readData();const o=(d.orders||[]).find(x=>x.id===req.params.id);if(!o)return res.status(404).json({error:"Order not found."});const status=String(req.body.status||"");if(!["Pending","Confirmed","Packed","Dispatched","Delivered","Cancelled"].includes(status))return res.status(400).json({error:"Invalid order status."});o.status=status;await writeData(d);res.json(o);});
 app.get("/api/customer/invoices",async (req,res)=>{
   const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
   const userId=customerSessions.get(token); if(!userId) return res.status(401).json({error:"Please log in."});
@@ -354,7 +339,6 @@ app.get("/api/invoices/lookup/:invoiceNo",async (req,res)=>{
 });
 
 app.get("/api/customers",async (req,res)=>{try{res.json((await readData()).customers.map(c=>({...safeCustomer(c),hasLogin:!!c.passwordHash})));}catch(e){res.status(500).json({error:e.message});}});
-app.put("/api/admin/customers/:id/approval",async (req,res)=>{const d=await readData(),c=d.customers.find(x=>x.id===req.params.id);if(!c)return res.status(404).json({error:"Customer not found."});const type=String(req.body.customerType||"");if(!["shop","retail"].includes(type))return res.status(400).json({error:"Select Shop or Retail customer type."});c.customerType=type;c.approvalStatus=String(req.body.approvalStatus||"approved")==="rejected"?"rejected":"approved";await writeData(d);res.json(safeCustomer(c));});
 app.post("/api/admin/customers/:id/reset-password",async (req,res)=>{
   const password=String(req.body.password||"");if(password.length<6)return res.status(400).json({error:"Password must be at least 6 characters."});
   const d=await readData(),c=d.customers.find(x=>x.id===req.params.id);if(!c)return res.status(404).json({error:"Customer not found."});
@@ -462,12 +446,11 @@ app.post("/api/admin/data/restore",async (req,res)=>{
       customers:incoming.customers,
       invoices:incoming.invoices,
       deletedInvoices:Array.isArray(incoming.deletedInvoices)?incoming.deletedInvoices:[],
-      orders:Array.isArray(incoming.orders)?incoming.orders:[],
       settings:incoming.settings && typeof incoming.settings==="object" ? incoming.settings : {lowStockThreshold:5}
     };
     restored.settings.lowStockThreshold=Math.max(0,num(restored.settings.lowStockThreshold??5));
     await writeData(restored);
-    res.json({ok:true,products:restored.products.length,customers:restored.customers.length,invoices:restored.invoices.length,orders:restored.orders.length});
+    res.json({ok:true,products:restored.products.length,customers:restored.customers.length,invoices:restored.invoices.length});
   }catch(e){res.status(400).json({error:"Backup restore failed: "+e.message});}
 });
 
