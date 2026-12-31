@@ -184,7 +184,7 @@ function normalizeProduct(p){
   return out;
 }
 
-function snapshotItems(data, items, allowOverrides=false, retailBilling=false){
+function snapshotItems(data, items, allowOverrides=false){
   if (!Array.isArray(items) || !items.length) throw new Error("Add at least one product.");
   return items.map(x=>{
     const p = data.products.find(q=>q.id===x.productId);
@@ -196,8 +196,7 @@ function snapshotItems(data, items, allowOverrides=false, retailBilling=false){
       mrp:allowOverrides && Object.prototype.hasOwnProperty.call(x,"mrp") ? Math.max(0,num(x.mrp)) : num(p.mrp),
       rate:allowOverrides && Object.prototype.hasOwnProperty.call(x,"rate") ? Math.max(0,num(x.rate)) : num(p.rate),
       tax:x.free===true ? 0 : (allowOverrides && Object.prototype.hasOwnProperty.call(x,"tax") ? Math.max(0,num(x.tax)) : num(p.tax)), qty,
-      discount:round(Math.max(0,Math.min(qty*(allowOverrides && Object.prototype.hasOwnProperty.call(x,"rate") ? Math.max(0,num(x.rate)) : num(p.rate)),num(x.discount)))),
-      amount:round(Math.max(0,qty*(allowOverrides && Object.prototype.hasOwnProperty.call(x,"rate") ? Math.max(0,num(x.rate)) : num(p.rate))-(retailBilling?Math.max(0,num(x.discount)):0)))
+      discount:round(Math.max(0,num(x.discount))), amount:round(qty*(allowOverrides && Object.prototype.hasOwnProperty.call(x,"rate") ? Math.max(0,num(x.rate)) : num(p.rate)))
     };
   });
 }
@@ -370,7 +369,7 @@ app.post("/api/invoices",async (req,res)=>{
     const d=await readData();
     const c=validateCustomer(req.body);
     const isAdminBilling=req.body.adminBilling===true;
-    const items=snapshotItems(d,req.body.items,isAdminBilling,req.body.retailBilling===true);
+    const items=snapshotItems(d,req.body.items,isAdminBilling);
     const t=totals(items,req.body.discount,req.body.delivery);
     const inv={
       id:id("I"),
@@ -395,7 +394,7 @@ app.put("/api/invoices/:id",async (req,res)=>{
     const inv=d.invoices.find(x=>x.id===req.params.id);
     if(!inv) return res.status(404).json({error:"Invoice not found."});
     const c=validateCustomer(req.body);
-    const newItems=snapshotItems(d,req.body.items,req.body.adminEdit===true,inv.retailBilling===true || req.body.retailBilling===true);
+    const newItems=snapshotItems(d,req.body.items,req.body.adminEdit===true);
     // Transaction-like edit: work on a deep clone and commit only after all validation succeeds.
     const work=JSON.parse(JSON.stringify(d));
     const old=work.invoices.find(x=>x.id===inv.id);
@@ -417,10 +416,7 @@ app.get("/api/deleted-invoices",async (req,res)=>{try{res.json((await readData()
 app.delete("/api/invoices/:id",async (req,res)=>{
   const d=await readData(), index=d.invoices.findIndex(x=>x.id===req.params.id);
   if(index<0)return res.status(404).json({error:"Invoice not found."});
-  const [inv]=d.invoices.splice(index,1);
-  const stockAction=String(req.body?.stockAction||"restore").toLowerCase();
-  if(stockAction!=="deduct" && stockAction!=="delete") applyStock(d,inv.items,+1);
-  inv.stockAction=(stockAction==="deduct"||stockAction==="delete")?"deduct":"restore";
+  const [inv]=d.invoices.splice(index,1); applyStock(d,inv.items,+1);
   inv.deletedAt=new Date().toISOString();d.deletedInvoices ||= [];d.deletedInvoices.push(inv);
   await writeData(d); res.json({ok:true,archived:true});
 });

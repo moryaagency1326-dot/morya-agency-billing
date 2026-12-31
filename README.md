@@ -155,21 +155,3 @@ This version keeps the split `app_state` + `app_products` database layout. Do no
 8. Keep the CSV exports. Do not delete any Storage objects or database rows as part of this migration.
 
 The migration endpoint uploads each Base64 image to Storage first and only then saves the resulting public URL into that product row. Existing HTTP(S) URLs and products without images are skipped. Uploaded objects use upsert so re-running after an interruption is safe.
-
-
-## Version 3.14.5 updates
-- Customer product cards use a mobile-friendly horizontal list layout with product image, item details and Add action.
-- Admin Product Stock and Admin Billing show the purchase price with the short label **P**.
-- Removed the browser suggestion dropdown from the Admin Billing product search field.
-- Retail Billing Add opens the quantity dialog, matching the Customer and Admin Billing flow.
-- Retail Billing includes a manually editable per-product discount amount (₹ per bill line); existing Retail Rate is unchanged.
-- Retail invoice item discounts are saved and deducted before GST is calculated.
-- Deleting an invoice now asks whether to restore stock or leave the sold quantity deducted.
-- Improved full-page PDF rendering for bill sharing.
-
-### Login and customer access
-- Customer product browsing and customer billing continue to use Customer Login; they do not require Admin Login.
-- Admin-only stock, settings and management functions remain protected by Admin Login.
-
-### Data safety
-- This ZIP does not include `data.json` or Supabase data. Keep the existing database and take a backup before deployment.
