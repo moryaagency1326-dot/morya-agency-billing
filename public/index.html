@@ -374,16 +374,9 @@ input,select,textarea{min-width:0}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
-function readSessionToken(key){
-  const value=localStorage.getItem(key)||"";
-  // Session tokens issued by the server are 64-character hexadecimal strings.
-  // Discard malformed/stale values so non-ByteString characters cannot break fetch headers.
-  if(value && !/^[a-f0-9]{64}$/i.test(value)){localStorage.removeItem(key);return "";}
-  return value;
-}
-let adminToken=readSessionToken("shivAdminToken");
+let adminToken=localStorage.getItem("shivAdminToken")||"";
 let deletedInvoices=[];
-let products=[], adminProducts=[], customers=[], invoices=[], cart=[], adminCart=[], editingProductId=null, editingCustomerId=null, editingInvoiceId=null, settings={lowStockThreshold:5}, customerToken=readSessionToken("shivCustomerToken"), loggedCustomer=null, customerInvoices=[];
+let products=[], adminProducts=[], customers=[], invoices=[], cart=[], adminCart=[], editingProductId=null, editingCustomerId=null, editingInvoiceId=null, settings={lowStockThreshold:5}, customerToken=localStorage.getItem("shivCustomerToken")||"", loggedCustomer=null, customerInvoices=[];
 const openCategories=new Set(), openCompanies=new Set();
 
 const $ = id => document.getElementById(id);
@@ -448,7 +441,7 @@ $("customerName").addEventListener("keydown",e=>{if(e.key==="Enter"){customerCha
 
 function backToWelcome(){["billing","admin","retailLoginPage","retailOnlyPage"].forEach(id=>$(id).classList.add("hidden"));$("welcomePage").classList.remove("hidden");document.querySelector(".tabs").classList.add("hidden")}
 function showTab(t){updateCatalogCartBar();document.querySelector(".tabs").classList.add("hidden");$("welcomePage").classList.add("hidden");$("billing").classList.toggle("hidden",t!=="billing");$("admin").classList.toggle("hidden",t!=="admin");$("tabBilling").classList.toggle("active",t==="billing");$("tabAdmin").classList.toggle("active",t==="admin");if(t==="admin"){if(adminToken){$("adminLoginCard").classList.add("hidden");$("adminWorkspace").classList.remove("hidden");loadAdminData().catch(e=>{adminLogout();alert(e.message)})}else{$("adminLoginCard").classList.remove("hidden");$("adminWorkspace").classList.add("hidden")}}}
-let retailToken=readSessionToken("shivRetailToken");
+let retailToken=localStorage.getItem("shivRetailToken")||"";
 function showRetailLogin(){["welcomePage","billing","admin","retailOnlyPage"].forEach(id=>$(id).classList.add("hidden"));$("retailLoginPage").classList.remove("hidden");}
 async function retailLogin(){try{const r=await fetch("/api/retail/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$('retailPassword').value})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Login failed");retailToken=j.token;localStorage.setItem("shivRetailToken",retailToken);adminToken=retailToken;await loadAdminData();$('retailOnlyContent').appendChild($('adminRetail'));$('adminRetail').classList.remove('hidden');$('retailLoginPage').classList.add('hidden');$('retailOnlyPage').classList.remove('hidden');$('retailBarcodeInput')?.focus();}catch(e){$('retailLoginMessage').textContent=e.message}}
 async function retailLogout(){try{await fetch('/api/admin/logout',{method:'POST',headers:{'X-Admin-Token':retailToken}})}catch{}retailToken='';adminToken='';localStorage.removeItem('shivRetailToken');$('adminWorkspace').insertBefore($('adminRetail'),$('adminProducts'));backToWelcome()}
