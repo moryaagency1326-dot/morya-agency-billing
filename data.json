@@ -1,0 +1,10 @@
+{
+  "products": [],
+  "customers": [],
+  "invoices": [],
+  "deletedInvoices": [],
+  "settings": {
+    "lowStockThreshold": 5,
+    "agencyName": "Morya Agency"
+  }
+}

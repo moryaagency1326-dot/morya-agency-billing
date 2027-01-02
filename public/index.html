@@ -122,7 +122,18 @@ input,select,textarea{min-width:0}
 }
 @media(hover:none){button,.btn{min-height:44px}input,select,textarea{min-height:42px}}
 
-.catalog-cart-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:none;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e5e7eb;box-shadow:0 -4px 18px #00000012}.catalog-cart-bar .cart-summary{font-size:16px;font-weight:600;color:#64748b}.catalog-cart-bar .cart-summary b{color:#5141c7}.catalog-cart-bar button{background:#5141c7;color:#fff;border:0;border-radius:8px;padding:13px 24px;font-size:16px;font-weight:700;min-width:150px}body.catalog-cart-visible{padding-bottom:82px}@media(max-width:600px){.catalog-cart-bar{display:flex}.catalog-cart-bar button{min-width:125px;padding:12px 18px}}
+.catalog-cart-bar{position:fixed;right:20px;bottom:20px;left:auto;z-index:9999;display:none;align-items:center;justify-content:center;gap:10px;padding:10px 14px;background:#111827;color:#fff;border:0;border-radius:999px;box-shadow:0 10px 25px rgba(0,0,0,0.28)}
+.catalog-cart-bar .cart-summary{font-size:13px;font-weight:600;color:#e2e8f0;white-space:nowrap}
+.catalog-cart-bar .cart-summary b{color:#fbbf24}
+.catalog-cart-bar button{background:#2563eb;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:700;min-width:auto;cursor:pointer;white-space:nowrap}
+body.catalog-cart-visible{padding-bottom:82px}
+.card-qty-wrap{display:flex;align-items:center;gap:6px}
+.card-qty-input{width:68px!important;min-height:38px!important;padding:6px 8px!important;text-align:center;font-size:14px!important}
+.admin-billing-actions{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.billing-row{display:flex;align-items:center;gap:6px}
+.billing-row input{width:70px!important;min-height:38px!important;padding:6px 8px!important;text-align:center;font-size:14px!important}
+.billing-row .btn{min-width:74px!important;padding:8px 12px!important}
+@media(max-width:600px){.catalog-cart-bar{right:14px;bottom:14px;padding:8px 12px;gap:8px}.catalog-cart-bar button{padding:9px 14px;font-size:13px}}
 
 /* Product catalogue layout inspired by the supplied mobile reference */
 .searchbar{width:100%;align-items:center;gap:8px}
@@ -146,7 +157,7 @@ input,select,textarea{min-width:0}
   <div style="display:flex;align-items:center;gap:14px"><img id="agencyHeaderLogo" class="agency-logo-image" src="/assets/morya-agency-logo.webp" alt="Morya Agency logo" style="display:none"><div><h1 id="agencyHeaderName">MORYA AGENCY</h1><small id="agencyHeaderDetails">Shingnapur, Tal. Man, Dist. Satara, Maharashtra · Mobile: 9423362646</small></div></div>
   <div><b>Billing System</b></div>
 </header>
-<div id="catalogCartBar" class="catalog-cart-bar"><div class="cart-summary"><span id="catalogCartItems">0 items</span> | <b id="catalogCartTotal">₹0</b></div><button type="button" onclick="openCartPage('customer')">View Cart</button></div>
+<div id="catalogCartBar" class="catalog-cart-bar"><div class="cart-summary"><span id="catalogCartItems">0 items</span> | <b id="catalogCartTotal">₹0</b></div><button type="button" onclick="openActiveCart()">View Cart</button></div>
 <div class="wrap">
   <section id="welcomePage" class="card welcome">
     <img id="welcomeAgencyLogo" class="welcome-agency-logo" src="/assets/morya-agency-logo.webp" alt="Morya Agency logo" style="display:none"><h2 id="welcomeAgencyTitle">Welcome to Morya Agency</h2>
@@ -196,7 +207,7 @@ input,select,textarea{min-width:0}
 
     <div class="card no-print hidden" id="customerProductsPanel">
       <h3>Products</h3>
-      <div class="searchbar"><input id="productSearch" oninput="renderProducts()" placeholder="Search Product Name, HSN Number or MRP"><button class="btn secondary" type="button" onclick="toggleCustomerFilters()">☷ Category</button><button class="btn green" type="button" onclick="openCartPage('customer')">View Cart (<span id="customerCartCount">0</span>)</button></div><div id="customerFilters" class="grid hidden" style="margin-bottom:12px"><div><label>Category</label><select id="customerCategoryFilter" onchange="renderProducts()"><option value="">All Categories</option></select></div><div><label>Company</label><select id="customerCompanyFilter" onchange="renderProducts()"><option value="">All Companies</option></select></div><div style="align-self:end"><button class="btn secondary" type="button" onclick="clearCustomerFilters()">Show All Products</button></div></div><div id="productCards" class="products products-scroll"></div>
+      <div class="searchbar"><input id="productSearch" oninput="renderProducts()" placeholder="Search Product Name, HSN Number or MRP"><button class="btn secondary" type="button" onclick="toggleCustomerFilters()">☷ Category</button></div><div id="customerFilters" class="grid hidden" style="margin-bottom:12px"><div><label>Category</label><select id="customerCategoryFilter" onchange="renderProducts()"><option value="">All Categories</option></select></div><div><label>Company</label><select id="customerCompanyFilter" onchange="renderProducts()"><option value="">All Companies</option></select></div><div style="align-self:end"><button class="btn secondary" type="button" onclick="clearCustomerFilters()">Show All Products</button></div></div><div id="productCards" class="products products-scroll"></div>
     </div>
 
     <div class="card no-print hidden" id="customerSavedInvoices">
@@ -267,7 +278,7 @@ input,select,textarea{min-width:0}
         <div><label>Invoice No. (enter existing to autofill)</label><input id="abInvoiceNo" placeholder="Auto" onchange="lookupAdminInvoice()"></div><div><label>Invoice Date</label><input id="abInvoiceDate" type="date" lang="en-GB"></div><div><label>Due Date</label><input id="abDueDate" type="date" lang="en-GB"></div><div><label>Customer Name *</label><input id="abName" list="adminCustomerList" placeholder="Type or select customer" oninput="adminCustomerChanged()" onchange="adminCustomerChanged()"><datalist id="adminCustomerList"></datalist></div>
         <div><label>Address *</label><input id="abAddress"></div><div><label>Mobile *</label><input id="abMobile" maxlength="10" inputmode="numeric"></div><div><label>GSTIN</label><input id="abGST"></div><div><label>Previous Pending Bill Amount</label><input id="abPending" type="number" min="0" step="0.01" inputmode="decimal" value="0" onwheel="this.blur()"></div>
       </div>
-      <h4>Add Products</h4><div class="actions cart-jump"><button class="btn green" type="button" onclick="openCartPage('admin')">View Cart (<span id="adminCartCount">0</span>)</button></div>
+      <h4>Add Products</h4>
       <div class="grid"><div><label>Product Category</label><select id="abCategory" onchange="adminProductSearchChanged()"><option value="">All Categories</option></select></div><div><label>Company</label><select id="abCompany" onchange="adminProductSearchChanged()"><option value="">All Companies</option></select></div><div style="grid-column:span 2"><label>Search Product Name / HSN / MRP</label><input id="abProductSearch" list="adminProductList" placeholder="Search product" oninput="adminProductSearchChanged()"><datalist id="adminProductList"></datalist></div></div>
       <select id="abProduct" class="hidden"></select><div id="adminProductMatches" class="products products-scroll" style="margin-top:10px"></div>
       <div class="tablewrap" id="adminBillCart" style="margin-top:12px"><table><thead><tr><th>Product</th><th class="mfg-col">MFG</th><th class="exp-col">EXP</th><th>Qty</th><th>MRP</th><th>Selling Rate</th><th>Amount</th><th>Action</th><th>P</th></tr></thead><tbody id="adminBillBody"></tbody></table></div>
@@ -279,7 +290,7 @@ input,select,textarea{min-width:0}
       <h3>Retail Customer Billing</h3>
       <p class="muted">Retail totals are calculated from MRP, less each item's discount, plus GST. Purchase rate is never displayed.</p>
       <div class="grid"><div><label>Find Existing Customer</label><input id="rtCustomerSearch" list="rtCustomerList" placeholder="Search customer name / mobile" onchange="selectRetailCustomer()"><datalist id="rtCustomerList"></datalist></div><div><label>Customer Name *</label><input id="rtName"></div><div><label>Mobile Number *</label><input id="rtMobile" maxlength="10" inputmode="numeric"></div><div><label>Village *</label><input id="rtVillage"></div><div><label>Invoice Date</label><input id="rtDate" type="date" lang="en-GB" onchange="$('rtDue').value=addDaysISO(this.value,1)"></div><div><label>Due Date</label><input id="rtDue" type="date" lang="en-GB"></div></div>
-      <h4>Scan / Add Products</h4><div class="grid"><div style="grid-column:1/-1"><label>Barcode Scanner</label><input id="retailBarcodeInput" autocomplete="off" inputmode="none" placeholder="Scan product barcode and press Enter" onkeydown="handleRetailBarcode(event)"><small class="muted">Connect a USB/Bluetooth barcode scanner. Most scanners type the barcode and send Enter automatically.</small></div></div><div class="actions cart-jump"><button class="btn green" type="button" onclick="openCartPage('retail')">View Cart (<span id="retailCartCount">0</span>)</button></div><div class="grid"><div><label>Category</label><select id="rtCategory" onchange="renderRetailProducts()"><option value="">All Categories</option></select></div><div><label>Company</label><select id="rtCompany" onchange="renderRetailProducts()"><option value="">All Companies</option></select></div><div style="grid-column:span 2"><label>Search Product Name / HSN / MRP</label><input id="rtSearch" oninput="renderRetailProducts()" placeholder="Search product"></div></div><div id="rtProducts" class="products products-scroll" style="margin-top:10px"></div>
+      <h4>Scan / Add Products</h4><div class="grid"><div style="grid-column:1/-1"><label>Barcode Scanner</label><input id="retailBarcodeInput" autocomplete="off" inputmode="none" placeholder="Scan product barcode and press Enter" onkeydown="handleRetailBarcode(event)"><small class="muted">Connect a USB/Bluetooth barcode scanner. Most scanners type the barcode and send Enter automatically.</small></div></div><div class="grid"><div><label>Category</label><select id="rtCategory" onchange="renderRetailProducts()"><option value="">All Categories</option></select></div><div><label>Company</label><select id="rtCompany" onchange="renderRetailProducts()"><option value="">All Companies</option></select></div><div style="grid-column:span 2"><label>Search Product Name / HSN / MRP</label><input id="rtSearch" oninput="renderRetailProducts()" placeholder="Search product"></div></div><div id="rtProducts" class="products products-scroll" style="margin-top:10px"></div>
       <div class="tablewrap" id="retailBillCart" style="margin-top:12px"><table><thead><tr><th>Product Name</th><th>Quantity</th><th>MRP</th><th>Retail Rate</th><th>P</th><th>GST %</th><th class="mfg-col">MFG</th><th class="exp-col">EXP</th><th>Amount</th><th>Action</th></tr></thead><tbody id="rtBody"></tbody></table></div>
       <div class="actions"><button class="btn green direct-save-hidden" onclick="saveRetailBill()">Save Retail Bill</button><button class="btn secondary" onclick="clearRetailBill()">Clear</button></div>
     </div>
@@ -371,15 +382,7 @@ input,select,textarea{min-width:0}
 
 <div id="cartPage" class="modal cart-page-modal"><div class="modalbox cart-page-box"><div class="modalhead"><h2 id="cartPageTitle">View Cart</h2><button class="btn red" onclick="closeCartPage()">Close</button></div><div id="cartPageItems" class="tablewrap"></div><div class="actions cart-page-actions"><button class="btn secondary" onclick="closeCartPage()">Back to Products</button><button class="btn green" id="cartPageSaveBtn" onclick="saveCurrentCart()">Save Bill</button></div></div></div>
 
-<div id="addQtyModal" class="modal">
-  <div class="modalbox" style="max-width:420px">
-    <div class="modalhead"><h2>Choose Quantity</h2><button class="btn red" onclick="closeAddQty()">Close</button></div>
-    <p style="margin-top:0">Product: <b id="qtyProductName"></b></p>
-    <label>Quantity</label>
-    <input id="addQtyInput" type="number" min="0" step="0.001" value="0" style="font-size:20px">
-    <div class="actions" style="margin-top:14px"><button class="btn green" onclick="confirmAddQty()">Add to Bill</button><button class="btn secondary" onclick="closeAddQty()">Cancel</button></div>
-  </div>
-</div>
+
 
 <div id="editModal" class="modal">
   <div class="modalbox">
@@ -471,7 +474,7 @@ async function retailLogout(){try{await fetch('/api/admin/logout',{method:'POST'
 
 async function adminLogin(){try{const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("adminPassword").value})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Login failed");adminToken=j.token;localStorage.setItem("shivAdminToken",adminToken);$("adminLoginCard").classList.add("hidden");$("adminWorkspace").classList.remove("hidden");await loadAdminData();if(retailLoginRequested){adminPanel("retail");retailLoginRequested=false}}catch(e){$("adminLoginMessage").textContent=e.message}}
 async function adminLogout(){try{await fetch("/api/admin/logout",{method:"POST",headers:{"X-Admin-Token":adminToken}})}catch{}adminToken="";localStorage.removeItem("shivAdminToken");$("adminWorkspace").classList.add("hidden");$("adminLoginCard").classList.remove("hidden");}
-function adminPanel(which){["adminProducts","adminBilling","adminRetail","adminCustomers","adminInvoices","adminDeleted","adminReports","adminLow","agencySettings"].forEach(id=>$(id).classList.add("hidden"));$(which==="settings"?"agencySettings":"admin"+which[0].toUpperCase()+which.slice(1)).classList.remove("hidden");if(which==="deleted")renderDeletedInvoices()}
+function adminPanel(which){setTimeout(updateCatalogCartBar,0);["adminProducts","adminBilling","adminRetail","adminCustomers","adminInvoices","adminDeleted","adminReports","adminLow","agencySettings"].forEach(id=>$(id).classList.add("hidden"));$(which==="settings"?"agencySettings":"admin"+which[0].toUpperCase()+which.slice(1)).classList.remove("hidden");if(which==="deleted")renderDeletedInvoices()}
 
 function renderCustomersList(){
   $("customerList").innerHTML=customers.map(c=>`<option value="${esc(c.name)}"></option><option value="${esc(c.mobile)}"></option>`).join("");
@@ -494,7 +497,7 @@ function productCard(p,showPurchase=false){return `<div class="product">
   <div class="muted">HSN: ${esc(p.hsn||"-")}</div>
   <div class="price"><span>MRP ₹${money(p.mrp)}</span><span>Rate ₹${money(p.rate)}</span>${showPurchase?``:""}${settings.showMfg!==false?`<span>MFG: ${fmtDate(p.manufacturingDate)||"-"}</span>`:""}${settings.showExp!==false?`<span>EXP: ${fmtDate(p.expiryDate)||"-"}</span>`:""}</div>
   <div class="stock ${p.stock<0?"negative":p.stock<5?"low":""}">Stock: ${p.stock}</div>
-  <div class="actions"><button class="btn" onclick="addWithQty('${p.id}')">Add</button></div></div>`}
+  <div class="actions card-qty-wrap"><input type="number" class="card-qty-input" id="prodQty_${p.id}" min="1" step="1" value="1" aria-label="Quantity"><button class="btn" type="button" onclick="addFromProductCard('${p.id}')">Add</button></div></div>`}
 function toggleCustomerFilters(){$('customerFilters').classList.toggle('hidden')}
 function clearCustomerFilters(){if($('customerCategoryFilter'))$('customerCategoryFilter').value='';if($('customerCompanyFilter'))$('customerCompanyFilter').value='';$('productSearch').value='';renderProducts()}
 function renderCustomerProductFilters(){
@@ -509,9 +512,41 @@ function renderProducts(){
  const q=$('productSearch').value.trim().toLowerCase(),cat=$('customerCategoryFilter')?.value||'',co=$('customerCompanyFilter')?.value||'';
  const list=products.filter(p=>(!cat||(p.category||'Uncategorized')===cat)&&(!co||(p.company||'Unassigned')===co)&&(!q||[p.name,p.hsn,String(p.mrp??'')].some(v=>String(v||'').toLowerCase().includes(q))));
  $('productCards').innerHTML=list.map(p=>productCard(p,false)).join('')||'<p>No matching products.</p>';
- $('customerCartCount').textContent=cart.reduce((n,x)=>n+Number(x.qty||0),0);updateCatalogCartBar();
+ if($('customerCartCount'))$('customerCartCount').textContent=cart.reduce((n,x)=>n+Number(x.qty||0),0);updateCatalogCartBar();
 }
-function updateCatalogCartBar(){const bar=$('catalogCartBar');if(!bar)return;const count=cart.reduce((n,x)=>n+Number(x.qty||0),0);let total=0;cart.forEach(x=>{const p=products.find(q=>q.id===x.productId)||{};total+=Number(x.qty||0)*Number(p.rate||0)*(1+Number(p.tax||0)/100)});$('catalogCartItems').textContent=`${money(count)} items`;$('catalogCartTotal').textContent='₹'+money(total);const visible=!!customerToken&&$('billing')&&!$('billing').classList.contains('hidden')&&$('customerProductsPanel')&&!$('customerProductsPanel').classList.contains('hidden');bar.style.display=visible?'flex':'none';document.body.classList.toggle('catalog-cart-visible',visible)}
+function getActiveCartContext(){
+  const adminVisible=$('admin')&&!$('admin').classList.contains('hidden')&&$('adminWorkspace')&&!$('adminWorkspace').classList.contains('hidden')&&$('adminBilling')&&!$('adminBilling').classList.contains('hidden');
+  if(adminVisible)return 'admin';
+  const retailVisible=($('retailOnlyPage')&&!$('retailOnlyPage').classList.contains('hidden'))||($('admin')&&!$('admin').classList.contains('hidden')&&$('adminRetail')&&!$('adminRetail').classList.contains('hidden'));
+  if(retailVisible)return 'retail';
+  const custVisible=!!customerToken&&$('billing')&&!$('billing').classList.contains('hidden')&&$('customerProductsPanel')&&!$('customerProductsPanel').classList.contains('hidden');
+  if(custVisible)return 'customer';
+  return '';
+}
+function openActiveCart(){
+  const ctx=getActiveCartContext()||'customer';
+  openCartPage(ctx);
+}
+function updateCatalogCartBar(){
+  const bar=$('catalogCartBar');if(!bar)return;
+  const ctx=getActiveCartContext();
+  if(!ctx){bar.style.display='none';document.body.classList.remove('catalog-cart-visible');return;}
+  let count=0,total=0;
+  if(ctx==='customer'){
+    count=cart.reduce((n,x)=>n+Number(x.qty||0),0);
+    cart.forEach(x=>{const p=products.find(q=>q.id===x.productId)||{};total+=Number(x.qty||0)*Number(p.rate||0)*(1+Number(p.tax||0)/100)});
+  }else if(ctx==='admin'){
+    count=adminCart.reduce((n,x)=>n+Number(x.qty||0),0);
+    adminCart.forEach(x=>{total+=Number(x.qty||0)*Number(x.rate||0)});
+  }else if(ctx==='retail'){
+    count=retailCart.reduce((n,x)=>n+Number(x.qty||0),0);
+    retailCart.forEach(x=>{const gross=Number(x.qty||0)*Number(x.rate||0);total+=gross*(1+Number(x.tax||0)/100)});
+  }
+  $('catalogCartItems').textContent=`${money(count)} items`;
+  $('catalogCartTotal').textContent='₹'+money(total);
+  bar.style.display='flex';
+  document.body.classList.add('catalog-cart-visible');
+}
 function scrollToBillCart(){$('customerBillCart')?.scrollIntoView({behavior:'smooth',block:'start'})}
 function scrollToAdminCart(){$('adminBillCart')?.scrollIntoView({behavior:'smooth',block:'start'})}
 function scrollToRetailCart(){$('retailBillCart')?.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -525,12 +560,12 @@ function cartSourceMarkup(type){
  if(type==="customer"){
   heads='<th>Product</th><th>HSN</th><th>Batch</th><th>MFG</th><th>EXP</th><th>Qty</th><th>MRP</th><th>Rate</th><th>Tax</th><th>Amount</th><th>Action</th>';
   let qty=0,mrp=0,rate=0,tax=0,amount=0;
-  rows=list.map((x,i)=>{const p=products.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(p.mrp||0),r=Number(p.rate||0),t=Number(p.tax||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;tax+=a*t/100;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>${esc(p.hsn||'-')}</td><td>${esc(p.batchNo||'-')}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>${money(q)}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td>${money(t)}%</td><td>₹${money(a)}</td><td><button class="btn red" onclick="removeCartPageItem(${i})">Remove</button></td></tr>`}).join('');
+  rows=list.map((x,i)=>{const p=products.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(p.mrp||0),r=Number(p.rate||0),t=Number(p.tax||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;tax+=a*t/100;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>${esc(p.hsn||'-')}</td><td>${esc(p.batchNo||'-')}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td><input type="number" min="0.001" step="0.001" value="${q}" style="width:72px" onchange="changeCartPageQty(${i},this.value)"></td><td>₹${money(m)}</td><td>₹${money(r)}</td><td>${money(t)}%</td><td>₹${money(a)}</td><td><button class="btn red" onclick="removeCartPageItem(${i})">Remove</button></td></tr>`}).join('');
   totalRow=`<tr class="bill-grand-row"><td colspan="5">TOTAL</td><td>${money(qty)}</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td>₹${money(tax)}</td><td>₹${money(amount)}</td><td></td></tr>`;
  }else if(type==="admin"){
   heads='<th>Product</th><th>MRP</th><th>Rate</th><th>P</th><th>MFG</th><th>EXP</th><th>Qty</th><th>Amount</th><th>Action</th>';
   let qty=0,mrp=0,rate=0,purchase=0,amount=0;
-  rows=list.map((x,i)=>{const p=adminProducts.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(x.mrp??p.mrp??0),r=Number(x.rate||0),pr=Number(p.purchaseRate||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;purchase+=q*pr;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td class="p-faint">₹${money(pr)}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>${money(q)}</td><td>₹${money(a)}</td><td><button class="btn red" onclick="removeCartPageItem(${i})">Remove</button></td></tr>`}).join('');
+  rows=list.map((x,i)=>{const p=adminProducts.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(x.mrp??p.mrp??0),r=Number(x.rate||0),pr=Number(p.purchaseRate||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;purchase+=q*pr;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>₹${money(m)}</td><td><input type="number" min="0" step="0.01" value="${r}" style="width:90px" onchange="changeCartPageRate(${i},this.value)"></td><td class="p-faint">₹${money(pr)}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td><input type="number" min="0.001" step="0.001" value="${q}" style="width:72px" onchange="changeCartPageQty(${i},this.value)"></td><td>₹${money(a)}</td><td><button class="btn red" onclick="removeCartPageItem(${i})">Remove</button></td></tr>`}).join('');
   totalRow=`<tr class="bill-grand-row"><td>TOTAL</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td class="p-faint">₹${money(purchase)}</td><td></td><td></td><td>${money(qty)}</td><td>₹${money(amount)}</td><td></td></tr>`;
  }else{
   heads='<th>Product</th><th>Qty</th><th>MRP</th><th>Retail Rate</th><th>P</th><th>Tax</th><th>MFG</th><th>EXP</th><th>Amount</th><th>Action</th>';
@@ -551,32 +586,36 @@ function removeCartPageItem(index){
  else renderRetailBill();
  refreshCartPage();
 }
+function changeCartPageQty(index,val){
+ if(activeCartType==="customer"){changeQty(index,val);}
+ else if(activeCartType==="admin"){updateAdminLine(index,'qty',val);}
+ else{updateRetailLine(index,'qty',val);}
+ refreshCartPage();
+}
+function changeCartPageRate(index,val){
+ if(activeCartType==="admin"){updateAdminLine(index,'rate',val);}
+ refreshCartPage();
+}
 function closeCartPage(){$("cartPage").classList.remove("show");activeCartType=""}
 async function saveCurrentCart(){const type=activeCartType;if(type==="customer")await saveBill();else if(type==="admin")await saveAdminBill();else if(type==="retail")await saveRetailBill();const remains=type==="customer"?cart.length:type==="admin"?adminCart.length:retailCart.length;if(!remains)closeCartPage()}
 
 function clearProductSearch(){$("productSearch").value ="";$("productSearch").value ="";renderProducts()}
 let pendingProductId=null;let pendingQtyTarget="";
-function addWithQty(id){
+function addFromProductCard(id){
   const p=products.find(x=>x.id===id);
   if(!p) return;
-  pendingProductId=id;pendingQtyTarget="customer";
-  $("qtyProductName").textContent=p.name;
-  $("addQtyInput").value="0";
-  $("addQtyModal").classList.add("show");
-  setTimeout(()=>$("addQtyInput").focus(),50);
+  const input=$('prodQty_'+id);
+  const raw=input?Number(input.value):1;
+  const qty=Math.round((Number.isFinite(raw)&&raw>0?raw:1)*1000)/1000;
+  const old=cart.find(i=>i.productId===id);
+  if(old) old.qty+=qty; else cart.push({productId:id,qty});
+  if(input) input.value=1;
+  renderCart();
 }
-function closeAddQty(){pendingProductId=null;pendingAdminProductId=null;pendingAdminFree=false;pendingEditProductId=null;pendingQtyTarget="";$("addQtyModal").classList.remove("show")}
-function confirmAddQty(){
-  const qty=Math.round((Number($("addQtyInput").value)||0)*1000)/1000;
-  if(!Number.isFinite(qty)||qty<=0){alert("Quantity must be greater than 0.");return}
-  if(pendingQtyTarget==="admin" || pendingAdminProductId){adminAddItem();return;}
-  if(pendingQtyTarget==="edit" || pendingEditProductId){addProductToEditedInvoice(qty);return;}
-  if(!pendingProductId){alert("Select a product first.");return}
-  const old=cart.find(i=>i.productId===pendingProductId);
-  if(old) old.qty += qty; else cart.push({productId:pendingProductId,qty});
-  closeAddQty();renderCart();
-}
-function addOne(id){ addWithQty(id); }
+function addWithQty(id){ addFromProductCard(id); }
+function closeAddQty(){pendingProductId=null;pendingAdminProductId=null;pendingAdminFree=false;pendingEditProductId=null;pendingQtyTarget="";}
+function confirmAddQty(){}
+function addOne(id){ addFromProductCard(id); }
 function changeQty(i,v){v=Math.max(0.001,Math.round((Number(v)||1)*1000)/1000);cart[i].qty=v;renderCart()}
 function removeItem(i){cart.splice(i,1);renderCart()}
 function renderCart(){
@@ -752,10 +791,21 @@ function adminProductSearchChanged(){
   const raw=$("abProductSearch").value.trim().toLowerCase(), category=$("abCategory")?.value||"", company=$("abCompany")?.value||"";
   const matches=adminProducts.filter(x=>(!category||(String(x.category||"Uncategorized").trim()||"Uncategorized")===category)&&(!company||(String(x.company||"Unassigned").trim()||"Unassigned")===company)&&(!raw||[x.name,x.hsn,String(x.mrp)].some(v=>String(v||"").toLowerCase().includes(raw))));
   const cats=[...new Set(matches.map(p=>String(p.category||"Uncategorized").trim()||"Uncategorized"))].sort();
-  $("adminProductMatches").innerHTML=cats.map(cat=>{const list=matches.filter(p=>(String(p.category||"Uncategorized").trim()||"Uncategorized")===cat);const companies=[...new Set(list.map(p=>String(p.company||"Unassigned").trim()||"Unassigned"))].sort();return `<section class="category-block"><div class="category-toggle"><span>${esc(cat)}</span><span>${list.length} products</span></div><div class="category-content">${companies.map(co=>{const group=list.filter(p=>(String(p.company||"Unassigned").trim()||"Unassigned")===co);return `<div><div class="company-toggle"><span>${esc(co)}</span><span>${group.length} products</span></div><div class="company-content products">${group.map(p=>`<div class="product">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.style.display='none'">`:''}<h3>${esc(p.name)}</h3><div class="muted">HSN: ${esc(p.hsn||"-")}</div><div class="price"><span>MRP ₹${money(p.mrp)}</span><span>Rate ₹${money(p.rate)}</span><span class="p-faint">P ₹${money(p.purchaseRate||0)}</span></div><div class="muted">Stock: ${p.stock}</div><div class="actions"><button class="btn" onclick="selectAdminProduct('${p.id}',false)">Add</button><button class="btn orange" onclick="selectAdminProduct('${p.id}',true)">Free</button></div></div>`).join("")}</div></div>`}).join("")}</div></section>`}).join("")||'<div class="notice">No products found.</div>';
+  $("adminProductMatches").innerHTML=cats.map(cat=>{const list=matches.filter(p=>(String(p.category||"Uncategorized").trim()||"Uncategorized")===cat);const companies=[...new Set(list.map(p=>String(p.company||"Unassigned").trim()||"Unassigned"))].sort();return `<section class="category-block"><div class="category-toggle"><span>${esc(cat)}</span><span>${list.length} products</span></div><div class="category-content">${companies.map(co=>{const group=list.filter(p=>(String(p.company||"Unassigned").trim()||"Unassigned")===co);return `<div><div class="company-toggle"><span>${esc(co)}</span><span>${group.length} products</span></div><div class="company-content products">${group.map(p=>`<div class="product">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.style.display='none'">`:''}<h3>${esc(p.name)}</h3><div class="muted">HSN: ${esc(p.hsn||"-")}</div><div class="price"><span>MRP ₹${money(p.mrp)}</span><span>Rate ₹${money(p.rate)}</span><span class="p-faint">P ₹${money(p.purchaseRate||0)}</span></div><div class="muted">Stock: ${p.stock}</div><div class="admin-billing-actions"><div class="billing-row"><input type="number" id="abAddQty_${p.id}" min="0.001" step="0.001" value="1" aria-label="Add Quantity"><button class="btn" type="button" onclick="adminDirectAdd('${p.id}',false)">Add</button></div><div class="billing-row"><input type="number" id="abFreeQty_${p.id}" min="0.001" step="0.001" value="1" aria-label="Free Quantity"><button class="btn orange" type="button" onclick="adminDirectAdd('${p.id}',true)">Free</button></div></div></div>`).join("")}</div></div>`}).join("")}</div></section>`}).join("")||'<div class="notice">No products found.</div>';
   if(matches.length===1){$("abProduct").value=matches[0].id;}else{$("abProduct").value="";}
 }
-function selectAdminProduct(id,isFree=false){const p=adminProducts.find(x=>x.id===id);if(!p)return;pendingAdminFree=!!isFree;pendingQtyTarget="admin";$("abProduct").value=p.id;$("abProductSearch").value=p.name;pendingAdminProductId=id;$("qtyProductName").textContent=p.name;$("addQtyInput").value="0";$("addQtyModal").classList.add("show");setTimeout(()=>$("addQtyInput").focus(),50)}
+function adminDirectAdd(id,isFree=false){
+  const p=adminProducts.find(x=>x.id===id);if(!p)return;
+  const input=$(isFree?'abFreeQty_'+id:'abAddQty_'+id);
+  const raw=input?Number(input.value):1;
+  const qty=Math.round((Number.isFinite(raw)&&raw>0?raw:1)*1000)/1000;
+  const old=adminCart.find(x=>x.productId===p.id&&!!x.free===!!isFree);
+  if(old)old.qty+=qty;
+  else adminCart.push({productId:p.id,qty,rate:isFree?0:Number(p.rate||0),mrp:Number(p.mrp||0),free:!!isFree});
+  if(input)input.value=1;
+  renderAdminBill();
+}
+function selectAdminProduct(id,isFree=false){adminDirectAdd(id,isFree);}
 function showAdminProductDetails(p){
   $("adminProductDetails").innerHTML=`<div style="display:flex;gap:12px;align-items:flex-start">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" style="width:100px;height:95px;object-fit:contain;border:1px solid #ddd;border-radius:8px">`:""}<div><b>${esc(p.name)}</b><br>Company: ${esc(p.company||"-")} · Category: ${esc(p.category||"-")}<br>HSN: ${esc(p.hsn||"-")} · Batch: ${esc(p.batchNo||"-")}<br>MFG: ${fmtDate(p.manufacturingDate)||"-"} · EXP: ${fmtDate(p.expiryDate)||"-"}<br>MRP: ₹${money(p.mrp)} · <span class="p-faint">P: ₹${money(p.purchaseRate)}</span><br>Selling Rate: ₹${money(p.rate)} · Tax: ${money(p.tax)}% · Stock: ${p.stock}</div></div>`;
 }
@@ -775,7 +825,7 @@ function renderAdminBill(){
  const rows=adminCart.map((it,i)=>{const p=adminProducts.find(x=>x.id===it.productId)||{},amount=it.qty*it.rate,purchase=Number(p.purchaseRate||0),mrp=Number(it.mrp??p.mrp??0);sales+=amount;cost+=it.qty*purchase;qty+=it.qty;mrpTotal+=it.qty*mrp;rateTotal+=it.qty*it.rate;return `<tr><td>${esc(p.name||'')}</td><td class="mfg-col">${fmtDate(p.manufacturingDate)||'-'}</td><td class="exp-col">${fmtDate(p.expiryDate)||'-'}</td><td><input style="width:68px" type="number" min="0.001" step="0.001" value="${it.qty}" onchange="updateAdminLine(${i},'qty',this.value)"></td><td>₹${money(mrp)}</td><td><input style="width:90px" type="number" min="0" step="0.01" value="${it.rate}" onchange="updateAdminLine(${i},'rate',this.value)"></td><td>₹${money(amount)}</td><td><button class="btn red" onclick="adminRemoveItem(${i})">Remove</button></td><td>₹${money(purchase)}</td></tr>`}).join('');
  body.innerHTML=rows||'<tr><td colspan="10">No products added.</td></tr>';
  if(adminCart.length)body.innerHTML+=`<tr class="bill-grand-row"><td>TOTAL</td><td></td><td></td><td>${money(qty)}</td><td>₹${money(mrpTotal)}</td><td>₹${money(rateTotal)}</td><td>₹${money(sales)}</td><td></td><td class="p-faint">₹${money(cost)}</td></tr>`;
- refreshCartPage();
+ refreshCartPage();updateCatalogCartBar();
 }
 function clearAdminBill(){
  adminCart=[];['abInvoiceNo','abName','abAddress','abMobile','abGST','abProductSearch'].forEach(id=>{if($(id))$(id).value=''});
