@@ -123,6 +123,22 @@ input,select,textarea{min-width:0}
 @media(hover:none){button,.btn{min-height:44px}input,select,textarea{min-height:42px}}
 
 .catalog-cart-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:none;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e5e7eb;box-shadow:0 -4px 18px #00000012}.catalog-cart-bar .cart-summary{font-size:16px;font-weight:600;color:#64748b}.catalog-cart-bar .cart-summary b{color:#5141c7}.catalog-cart-bar button{background:#5141c7;color:#fff;border:0;border-radius:8px;padding:13px 24px;font-size:16px;font-weight:700;min-width:150px}body.catalog-cart-visible{padding-bottom:82px}@media(max-width:600px){.catalog-cart-bar{display:flex}.catalog-cart-bar button{min-width:125px;padding:12px 18px}}
+
+/* Product catalogue layout inspired by the supplied mobile reference */
+.searchbar{width:100%;align-items:center;gap:8px}
+.searchbar input,.grid input[id*="Search"],input[id*="Search"],input[id*="search"]{min-height:58px;font-size:18px;padding:14px 16px;border-radius:9px}
+.searchbar input::placeholder,input[id*="Search"]::placeholder,input[id*="search"]::placeholder{font-size:18px}
+.products .product{display:grid;grid-template-columns:92px minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:16px 10px;border-bottom:1px solid #e5e7eb;border-radius:0;box-shadow:none;background:#fff;min-height:142px}
+.products .product img{grid-row:1/5;width:92px;height:92px;object-fit:contain;border-radius:8px}
+.products .product h3{margin:0;font-size:17px;line-height:1.35}
+.products .product .muted,.products .product .price,.products .product .stock{grid-column:2;margin:0}
+.products .product .actions{grid-column:3;grid-row:1/5;align-self:center}
+.products .product .actions .btn{min-width:112px;background:#fff;color:#5141c7;border:1px solid #ddd;border-radius:8px}
+.products.search-results-vertical .product{grid-template-columns:92px minmax(0,1fr) auto}
+#cartPageItems td:last-child{white-space:nowrap}
+#cartPageItems .btn{padding:7px 10px}
+@media(max-width:600px){.searchbar input,.grid input[id*="Search"],input[id*="Search"],input[id*="search"]{min-height:60px;font-size:18px}.products .product{grid-template-columns:88px minmax(0,1fr) auto;padding:16px 8px;gap:7px 10px}.products .product img{width:88px;height:88px}.products .product h3{font-size:16px}.products .product .actions .btn{min-width:88px;padding:10px 9px}}
+
 </style>
 </head>
 <body>
@@ -374,9 +390,16 @@ input,select,textarea{min-width:0}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
-let adminToken=localStorage.getItem("shivAdminToken")||"";
+function readSessionToken(key){
+  const value=localStorage.getItem(key)||"";
+  // Session tokens issued by the server are 64-character hexadecimal strings.
+  // Discard malformed/stale values so non-ByteString characters cannot break fetch headers.
+  if(value && !/^[a-f0-9]{64}$/i.test(value)){localStorage.removeItem(key);return "";}
+  return value;
+}
+let adminToken=readSessionToken("shivAdminToken");
 let deletedInvoices=[];
-let products=[], adminProducts=[], customers=[], invoices=[], cart=[], adminCart=[], editingProductId=null, editingCustomerId=null, editingInvoiceId=null, settings={lowStockThreshold:5}, customerToken=localStorage.getItem("shivCustomerToken")||"", loggedCustomer=null, customerInvoices=[];
+let products=[], adminProducts=[], customers=[], invoices=[], cart=[], adminCart=[], editingProductId=null, editingCustomerId=null, editingInvoiceId=null, settings={lowStockThreshold:5}, customerToken=readSessionToken("shivCustomerToken"), loggedCustomer=null, customerInvoices=[];
 const openCategories=new Set(), openCompanies=new Set();
 
 const $ = id => document.getElementById(id);
@@ -411,7 +434,7 @@ async function startProductImageMigration(){
 }
 
 async function load(){
-  [products,customers,invoices,settings]=await Promise.all([api("/api/products"),api("/api/customers"),adminToken?api("/api/invoices"):Promise.resolve([]),api("/api/settings")]);
+  [products,customers,invoices,settings]=await Promise.all([api("/api/products"),api("/api/customers"),Promise.resolve([]),api("/api/settings")]);
   if(!customerToken){$('customerProductsPanel')?.classList.add('hidden');$('productCards').innerHTML='';}renderCustomersList();renderCart();renderReport();updateStats();setDates();updateAgencyHeader();applyBranding();if(customerToken)refreshCustomerSession();
 }
 async function loadAdminData(){
@@ -441,7 +464,7 @@ $("customerName").addEventListener("keydown",e=>{if(e.key==="Enter"){customerCha
 
 function backToWelcome(){["billing","admin","retailLoginPage","retailOnlyPage"].forEach(id=>$(id).classList.add("hidden"));$("welcomePage").classList.remove("hidden");document.querySelector(".tabs").classList.add("hidden")}
 function showTab(t){updateCatalogCartBar();document.querySelector(".tabs").classList.add("hidden");$("welcomePage").classList.add("hidden");$("billing").classList.toggle("hidden",t!=="billing");$("admin").classList.toggle("hidden",t!=="admin");$("tabBilling").classList.toggle("active",t==="billing");$("tabAdmin").classList.toggle("active",t==="admin");if(t==="admin"){if(adminToken){$("adminLoginCard").classList.add("hidden");$("adminWorkspace").classList.remove("hidden");loadAdminData().catch(e=>{adminLogout();alert(e.message)})}else{$("adminLoginCard").classList.remove("hidden");$("adminWorkspace").classList.add("hidden")}}}
-let retailToken=localStorage.getItem("shivRetailToken")||"";
+let retailToken=readSessionToken("shivRetailToken");
 function showRetailLogin(){["welcomePage","billing","admin","retailOnlyPage"].forEach(id=>$(id).classList.add("hidden"));$("retailLoginPage").classList.remove("hidden");}
 async function retailLogin(){try{const r=await fetch("/api/retail/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$('retailPassword').value})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Login failed");retailToken=j.token;localStorage.setItem("shivRetailToken",retailToken);adminToken=retailToken;await loadAdminData();$('retailOnlyContent').appendChild($('adminRetail'));$('adminRetail').classList.remove('hidden');$('retailLoginPage').classList.add('hidden');$('retailOnlyPage').classList.remove('hidden');$('retailBarcodeInput')?.focus();}catch(e){$('retailLoginMessage').textContent=e.message}}
 async function retailLogout(){try{await fetch('/api/admin/logout',{method:'POST',headers:{'X-Admin-Token':retailToken}})}catch{}retailToken='';adminToken='';localStorage.removeItem('shivRetailToken');$('adminWorkspace').insertBefore($('adminRetail'),$('adminProducts'));backToWelcome()}
@@ -500,25 +523,34 @@ function cartSourceMarkup(type){
  let heads='',rows='';
  let totalRow='';
  if(type==="customer"){
-  heads='<th>Product</th><th>HSN</th><th>Batch</th><th>MFG</th><th>EXP</th><th>Qty</th><th>MRP</th><th>Rate</th><th>Tax</th><th>Amount</th>';
+  heads='<th>Product</th><th>HSN</th><th>Batch</th><th>MFG</th><th>EXP</th><th>Qty</th><th>MRP</th><th>Rate</th><th>Tax</th><th>Amount</th><th>Action</th>';
   let qty=0,mrp=0,rate=0,tax=0,amount=0;
-  rows=list.map(x=>{const p=products.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(p.mrp||0),r=Number(p.rate||0),t=Number(p.tax||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;tax+=a*t/100;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>${esc(p.hsn||'-')}</td><td>${esc(p.batchNo||'-')}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>${money(q)}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td>${money(t)}%</td><td>₹${money(a)}</td></tr>`}).join('');
-  totalRow=`<tr class="bill-grand-row"><td colspan="5">TOTAL</td><td>${money(qty)}</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td>₹${money(tax)}</td><td>₹${money(amount)}</td></tr>`;
+  rows=list.map((x,i)=>{const p=products.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(p.mrp||0),r=Number(p.rate||0),t=Number(p.tax||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;tax+=a*t/100;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>${esc(p.hsn||'-')}</td><td>${esc(p.batchNo||'-')}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>${money(q)}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td>${money(t)}%</td><td>₹${money(a)}</td><td><button class="btn red" onclick="removeCartPageItem(${i})">Remove</button></td></tr>`}).join('');
+  totalRow=`<tr class="bill-grand-row"><td colspan="5">TOTAL</td><td>${money(qty)}</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td>₹${money(tax)}</td><td>₹${money(amount)}</td><td></td></tr>`;
  }else if(type==="admin"){
-  heads='<th>Product</th><th>MRP</th><th>Rate</th><th>P</th><th>MFG</th><th>EXP</th><th>Qty</th><th>Amount</th>';
+  heads='<th>Product</th><th>MRP</th><th>Rate</th><th>P</th><th>MFG</th><th>EXP</th><th>Qty</th><th>Amount</th><th>Action</th>';
   let qty=0,mrp=0,rate=0,purchase=0,amount=0;
-  rows=list.map(x=>{const p=adminProducts.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(x.mrp??p.mrp??0),r=Number(x.rate||0),pr=Number(p.purchaseRate||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;purchase+=q*pr;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td class="p-faint">₹${money(pr)}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>${money(q)}</td><td>₹${money(a)}</td></tr>`}).join('');
-  totalRow=`<tr class="bill-grand-row"><td>TOTAL</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td class="p-faint">₹${money(purchase)}</td><td></td><td></td><td>${money(qty)}</td><td>₹${money(amount)}</td></tr>`;
+  rows=list.map((x,i)=>{const p=adminProducts.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(x.mrp??p.mrp??0),r=Number(x.rate||0),pr=Number(p.purchaseRate||0),a=q*r;qty+=q;mrp+=q*m;rate+=a;purchase+=q*pr;amount+=a;return `<tr><td>${esc(p.name||'')}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td class="p-faint">₹${money(pr)}</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>${money(q)}</td><td>₹${money(a)}</td><td><button class="btn red" onclick="removeCartPageItem(${i})">Remove</button></td></tr>`}).join('');
+  totalRow=`<tr class="bill-grand-row"><td>TOTAL</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td class="p-faint">₹${money(purchase)}</td><td></td><td></td><td>${money(qty)}</td><td>₹${money(amount)}</td><td></td></tr>`;
  }else{
-  heads='<th>Product</th><th>Qty</th><th>MRP</th><th>Retail Rate</th><th>P</th><th>Tax</th><th>MFG</th><th>EXP</th><th>Amount</th>';
+  heads='<th>Product</th><th>Qty</th><th>MRP</th><th>Retail Rate</th><th>P</th><th>Tax</th><th>MFG</th><th>EXP</th><th>Amount</th><th>Action</th>';
   let qty=0,mrp=0,rate=0,tax=0,amountTotal=0;
-  rows=list.map(x=>{const p=adminProducts.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(x.mrp||0),r=Number(x.rate??p.retailRate??p.rate??0),gross=q*r,t=gross*Number(x.tax||0)/100,a=gross+t;qty+=q;mrp+=q*m;rate+=gross;tax+=t;amountTotal+=a;return `<tr><td>${esc(p.name||'')}</td><td>${money(q)}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td>${money(x.tax||0)}%</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>₹${money(a)}</td></tr>`}).join('');
-  totalRow=`<tr class="bill-grand-row"><td>TOTAL</td><td>${money(qty)}</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td>₹${money(tax)}</td><td></td><td></td><td>₹${money(amountTotal)}</td></tr>`;
+  rows=list.map((x,i)=>{const p=adminProducts.find(q=>q.id===x.productId)||{};const q=Number(x.qty||0),m=Number(x.mrp||0),r=Number(x.rate??p.retailRate??p.rate??0),pr=q*Number(p.purchaseRate||0),gross=q*r,t=gross*Number(x.tax||0)/100,a=gross+t;qty+=q;mrp+=q*m;rate+=gross;tax+=t;amountTotal+=a;return `<tr><td>${esc(p.name||'')}</td><td>${money(q)}</td><td>₹${money(m)}</td><td>₹${money(r)}</td><td>₹${money(pr)}</td><td>${money(x.tax||0)}%</td><td>${fmtDate(p.manufacturingDate)||'-'}</td><td>${fmtDate(p.expiryDate)||'-'}</td><td>₹${money(a)}</td><td><button class="btn red" onclick="removeCartPageItem(${i})">Remove</button></td></tr>`}).join('');
+  totalRow=`<tr class="bill-grand-row"><td>TOTAL</td><td>${money(qty)}</td><td>₹${money(mrp)}</td><td>₹${money(rate)}</td><td></td><td>₹${money(tax)}</td><td></td><td></td><td>₹${money(amountTotal)}</td><td></td></tr>`;
  }
  return `<table><thead><tr>${heads}</tr></thead><tbody>${rows}${totalRow}</tbody></table>`;
 }
 function openCartPage(type){activeCartType=type;renderCart();renderAdminBill();renderRetailBill();$("cartPageTitle").textContent=(type==="customer"?"Customer":type==="admin"?"Admin":"Retail")+" View Cart";$("cartPageSaveBtn").textContent=type==="customer"?"Save Bill":type==="admin"?"Save Admin Bill":"Save Retail Bill";$("cartPage").classList.add("show");refreshCartPage()}
 function refreshCartPage(){if(!$("cartPage")?.classList.contains("show")||!activeCartType)return;$("cartPageItems").innerHTML=cartSourceMarkup(activeCartType)}
+function removeCartPageItem(index){
+ const list=activeCartType==="customer"?cart:activeCartType==="admin"?adminCart:retailCart;
+ if(!Array.isArray(list)||index<0||index>=list.length)return;
+ list.splice(index,1);
+ if(activeCartType==="customer")renderCart();
+ else if(activeCartType==="admin")renderAdminBill();
+ else renderRetailBill();
+ refreshCartPage();
+}
 function closeCartPage(){$("cartPage").classList.remove("show");activeCartType=""}
 async function saveCurrentCart(){const type=activeCartType;if(type==="customer")await saveBill();else if(type==="admin")await saveAdminBill();else if(type==="retail")await saveRetailBill();const remains=type==="customer"?cart.length:type==="admin"?adminCart.length:retailCart.length;if(!remains)closeCartPage()}
 
@@ -732,7 +764,7 @@ function fillAdminCustomer(c){$("abName").value=c.name||"";$("abAddress").value=
 function adminCustomerChanged(){const raw=$("abName").value.trim().toLowerCase();const c=customers.find(x=>String(x.name||"").trim().toLowerCase()===raw);if(c){$("abName").value=c.name;$("abAddress").value=c.address||"";$("abMobile").value=c.mobile||"";$("abGST").value=c.gstin||""}else{$("abAddress").value="";$("abMobile").value="";$("abGST").value=""}}
 $("abName").addEventListener("keydown",e=>{if(e.key==="Enter"){adminCustomerChanged();e.preventDefault();$("abAddress").focus()}});
 let pendingAdminProductId=null;let pendingAdminFree=false;
-function adminAddItem(){const p=adminProducts.find(x=>x.id===(pendingAdminProductId||$("abProduct").value));const qty=Math.max(0.001,Math.round((Number($("addQtyInput").value)||0)*1000)/1000);if(!p){alert("Select a product.");return}if(!Number.isFinite(qty)||qty<=0){alert("Enter a valid quantity.");return}const old=adminCart.find(x=>x.productId===p.id&&!!x.free===!!pendingAdminFree);if(old)old.qty+=qty;else adminCart.push({productId:p.id,qty,rate:pendingAdminFree?0:Number(p.rate||0),mrp:Number(p.mrp||0),free:pendingAdminFree});pendingAdminFree=false;pendingAdminProductId=null;closeAddQty();$("abProductSearch").value="";adminProductSearchChanged();renderAdminBill()}
+function adminAddItem(){const p=adminProducts.find(x=>x.id===(pendingAdminProductId||$("abProduct").value));const qty=Math.max(0.001,Math.round((Number($("addQtyInput").value)||0)*1000)/1000);if(!p){alert("Select a product.");return}if(!Number.isFinite(qty)||qty<=0){alert("Enter a valid quantity.");return}const old=adminCart.find(x=>x.productId===p.id&&!!x.free===!!pendingAdminFree);if(old)old.qty+=qty;else adminCart.push({productId:p.id,qty,rate:pendingAdminFree?0:Number(p.rate||0),mrp:Number(p.mrp||0),free:pendingAdminFree});pendingAdminFree=false;pendingAdminProductId=null;closeAddQty();adminProductSearchChanged();renderAdminBill()}
 
 function updateAdminLine(i,key,value){if(!adminCart[i])return;const n=Number(value);if(!Number.isFinite(n)||n<0){renderAdminBill();return}adminCart[i][key]=key==='qty'?Math.max(0.001,Math.round(n*1000)/1000):n;renderAdminBill()}
 function adminRemoveItem(i){adminCart.splice(i,1);renderAdminBill()}
@@ -932,7 +964,21 @@ document.addEventListener("keydown",e=>{
   const fields=[...scope.querySelectorAll("input:not([type=hidden]):not([disabled]),select:not([disabled]),button:not([disabled])")].filter(x=>x.offsetParent!==null);
   const next=fields[fields.indexOf(el)+1];if(next){e.preventDefault();next.focus();if(next.select)next.select()}
 });
-load().catch(e=>alert(e.message));
+async function restoreAdminSession(){
+ if(!adminToken)return;
+ try{
+  await api("/api/admin/session");
+  $("adminLoginCard").classList.add("hidden");
+  $("adminWorkspace").classList.remove("hidden");
+  await loadAdminData();
+ }catch(e){
+  adminToken="";
+  localStorage.removeItem("shivAdminToken");
+  $("adminWorkspace").classList.add("hidden");
+  $("adminLoginCard").classList.remove("hidden");
+ }
+}
+load().then(restoreAdminSession).catch(e=>alert(e.message));
 
 document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll('input[placeholder*="Search"],input[id*="Search"],input[id*="search"]').forEach(input=>{if(input.dataset.clearReady)return;input.dataset.clearReady="1";const wrap=document.createElement("span");wrap.style.cssText="display:inline-flex;align-items:center;gap:5px";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const btn=document.createElement("button");btn.type="button";btn.className="btn secondary";btn.textContent="Clear";btn.onclick=()=>{input.value="";input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));input.focus()};wrap.appendChild(btn)})});
 </script>

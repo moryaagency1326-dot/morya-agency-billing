@@ -38,6 +38,7 @@ app.post("/api/retail/login",async (req,res)=>{
   const token=crypto.randomBytes(32).toString("hex"); adminSessions.add(token); res.json({token});
 });
 app.post("/api/admin/logout",async (req,res)=>{adminSessions.delete(String(req.headers["x-admin-token"]||""));res.json({ok:true});});
+app.get("/api/admin/session",(req,res)=>{const token=String(req.headers["x-admin-token"]||"");if(!token||!adminSessions.has(token))return res.status(401).json({error:"Admin session expired. Please log in again."});res.json({ok:true});});
 app.use((req,res,next)=>{
   const p=req.path;
   const protectedRoute = p.startsWith("/api/admin/") ||
